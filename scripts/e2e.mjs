@@ -539,8 +539,17 @@ try {
     .isEnabled({ timeout: 10_000 })
     .then(async (e) => e || (await sleep(1500), viewer.getByRole("button", { name: "＋ Files" }).isEnabled()));
   check(canAdd, "the assigned role's permission reaches the viewer (＋ Files enabled)");
+  // The host's list updates on its own broadcast, which may come after the viewer's: wait for it.
   check(
-    (await host.locator(".viewer", { hasText: "Viewer" }).locator(".badge.role", { hasText: "DJ" }).count()) === 1,
+    await host
+      .locator(".viewer", { hasText: "Viewer" })
+      .locator(".badge.role", { hasText: "DJ" })
+      .first()
+      .waitFor({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      ),
     "the role shows on the viewer's row",
   );
 
