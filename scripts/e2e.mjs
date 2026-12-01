@@ -418,6 +418,27 @@ try {
       () => false,
     );
   check(advanced, "a YouTube item doesn't hold up a screen of web viewers: it moved on to the next item");
+
+  // Move down (C-13.7): the YouTube row goes back below the clip.
+  await ytRow.getByTitle("Move down").click();
+  const movedDown = await host
+    .waitForFunction(() => document.querySelectorAll(".side .list-item")[1]?.textContent?.includes("YouTube"), null, { timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(movedDown, "Move down moves an item one place down");
+
+  // Match my files (C-13.14): anyone can match their copies without adding them, and is told how many matched.
+  await viewer.getByRole("button", { name: /^Playlist/ }).click();
+  const [mc] = await Promise.all([viewer.waitForEvent("filechooser"), viewer.getByRole("button", { name: "Match my files…" }).click()]);
+  await mc.setFiles({ name: "my copy.webm", mimeType: "video/webm", buffer: video });
+  const matchedText = await viewer
+    .locator(".banner", { hasText: "Matched" })
+    .textContent({ timeout: 10_000 })
+    .catch(() => null);
+  check(/Matched 1 of 1 items/.test(matchedText ?? ""), `Match my files says how many matched (${matchedText})`);
+  check((await viewer.locator(".side .list-item").count()) === 2, "matching adds nothing to the playlist");
   await host.getByRole("button", { name: /^Viewers/ }).click();
 
   // Screen settings (C-5.11): the host renames and limits the screen; every client follows; viewers see them read-only.

@@ -232,7 +232,7 @@ export class MediaController {
    * Reads durations and offers files for matching. With `addToPlaylist` (and permission), new files are added;
    * `openNow` makes a single file the current item.
    */
-  async offerFiles(files: File[], addToPlaylist: boolean, openNow = false) {
+  async offerFiles(files: File[], addToPlaylist: boolean, openNow = false): Promise<void> {
     const media = files.filter((f) => isMediaFile(f.name) || f.type.startsWith("video/") || f.type.startsWith("audio/"));
     if (media.length === 0) {
       this.error = "Those aren't video or audio files.";
@@ -259,12 +259,38 @@ export class MediaController {
       this.mapping = autoMap(s.playlist, this.candidates, this.manual);
       const mapped = new Set([...this.mapping.values()].map((m) => m.key));
       const fresh = offered.filter((f) => !mapped.has(f.key));
-      if (openNow && fresh.length === 1) s.load({ kind: "local", name: fresh[0]!.name, duration: fresh[0]!.duration });
+      // Open now with a file that's already on the playlist plays that item instead of adding it again (C-13.10).
+      const existing = openNow && offered.length === 1 && fresh.length === 0 ? this.itemFor(offered[0]!.key) : null;
+      if (existing) {
+        if (s.can(Permissions.PlaybackSkip) && s.currentItem?.id !== existing) s.playItem(existing);
+      } else if (openNow && fresh.length === 1) s.load({ kind: "local", name: fresh[0]!.name, duration: fresh[0]!.duration });
       else
         for (let i = 0; i < fresh.length; i += 100)
           s.addToPlaylist(fresh.slice(i, i + 100).map((f) => ({ kind: "local", name: f.name, duration: f.duration })));
     }
     this.remap();
+  }
+
+  /** The playlist item a file is mapped to, if any. */
+  private itemFor(key: string): string | null {
+    for (const [id, f] of this.mapping) if (f.key === key) return id;
+    return null;
+  }
+
+  /** "Match my files" (C-13.14): match without adding, for anyone, and say how many local items now have a file. */
+  async matchFiles(files: File[]): Promise<void> {
+    await this.offerFiles(files, false);
+    const local = this.session.playlist.filter((i) => i.kind === "local");
+    const matched = local.filter((i) => this.matchFor(i)).length;
+    this.notice = local.length === 0 ? "There are no files on the playlist to match yet." : `Matched ${matched} of ${local.length} items.`;
+    this.onChange();
+    const shown = this.notice;
+    setTimeout(() => {
+      if (this.notice === shown) {
+        this.notice = null;
+        this.onChange();
+      }
+    }, 6000);
   }
 
   /** "This is my copy": a manual pick wins over automatic matching. */

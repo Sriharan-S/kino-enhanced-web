@@ -126,14 +126,20 @@ export const webLink = (l: InviteLink) => `${DIRECTORY_JOIN}#${l.theatreId}/${l.
 
 /** Reads a local file's duration with a throwaway <video>. */
 export function probeDuration(file: File, timeoutMs = 15_000): Promise<number | null> {
+  const url = URL.createObjectURL(file);
+  return probeSource(url, timeoutMs).finally(() => URL.revokeObjectURL(url));
+}
+
+/** A link's duration (C-14.3): metadata only, 10 s at most; null when the browser can't tell. */
+export const probeLinkDuration = (url: string, timeoutMs = 10_000) => probeSource(url, timeoutMs);
+
+function probeSource(url: string, timeoutMs: number): Promise<number | null> {
   return new Promise((resolve) => {
     const v = document.createElement("video");
-    const url = URL.createObjectURL(file);
     const done = (d: number | null) => {
       clearTimeout(timer);
       v.removeAttribute("src");
       v.load();
-      URL.revokeObjectURL(url);
       resolve(d);
     };
     const timer = setTimeout(() => done(null), timeoutMs);
@@ -162,4 +168,14 @@ export function seekTimeAt(x: number, width: number, duration: number | null, th
 export function seekXAt(t: number, width: number, duration: number, thumb = SEEK_THUMB_PX): number {
   const f = duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 0;
   return thumb / 2 + f * (width - thumb);
+}
+
+/**
+ * The files to add from a picked folder (C-13.2): its top level only (subfolders are a later option), media files, in
+ * natural order. `path` is the file's path inside the picked folder ("Show/ep1.mkv"), as `webkitRelativePath` gives it.
+ */
+export function topLevelMedia<T extends { name: string; path: string }>(files: T[]): T[] {
+  return files
+    .filter((f) => f.path.split("/").filter(Boolean).length <= 2 && isMediaFile(f.name))
+    .sort((a, b) => naturalCompare(a.name, b.name));
 }

@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 167 · 🟨 22 · ⬜ 103 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 169 · 🟨 24 · ⬜ 99 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -340,19 +340,19 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-13.1 | Pick a single local file | C-13.1 | ✅ | `ui/ScreenView.tsx:141-148`, `player/controller.ts:161-194` | e2e |
-| WEB-13.2 | Add a folder | C-13.2 | ⬜ |  | Not built (WEB-13.P1) |
+| WEB-13.2 | Add a folder | C-13.2 | 🟨 | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`), `core/media.ts` (`topLevelMedia`) | "＋ Folder" or a dropped folder adds its top-level media in natural order; files already mapped aren't added again. Unit (`topLevelMedia`); the folder picker isn't in the browser test |
 | WEB-13.3 | Multi-select files | C-13.3 | ✅ | `ui/ScreenView.tsx:141-148` | `input multiple`; UI: manual |
 | WEB-13.4 | Natural A–Z order, ignoring case | C-13.4 | ✅ | `core/media.ts:73` | unit (`natural sort orders numbers by value`) |
 | WEB-13.5 | The same media file types on every platform | C-13.5 | ✅ | `core/media.ts:75-84` | The same 26 extensions as Windows |
 | WEB-13.6 | Drag files in from the system | C-13.6 | ✅ | `ui/ScreenView.tsx:132-139` | Drop on the player; the highlight says what will happen; UI: manual |
-| WEB-13.7 | Host-defined order: drag and drop, Move up and Move down | C-13.7 | 🟨 | `ui/ScreenView.tsx:587-591` | "Move up" only: no drag, no Move down |
+| WEB-13.7 | Host-defined order: drag and drop, Move up and Move down | C-13.7 | 🟨 | `ui/ScreenView.tsx` (`Playlist`) | Move up, Move down (e2e) and dragging a row (not in the browser test); each sends `playlist.move` |
 | WEB-13.8 | Remove an item | C-13.8 | ✅ | `ui/ScreenView.tsx:597-601` | UI: manual |
 | WEB-13.9 | Play an item now | C-13.9 | ✅ | `ui/ScreenView.tsx:592-596` | UI: manual |
-| WEB-13.10 | "Open now" for a file or a link | C-13.10 | 🟨 | `player/controller.ts:188`, `ui/ScreenView.tsx:347-351` | `load` only when nothing is current; otherwise files and links are appended |
+| WEB-13.10 | "Open now" for a file or a link | C-13.10 | 🟨 | `player/controller.ts` (`offerFiles`), `ui/ScreenView.tsx` (`addLink`, `LinkDialog`) | "Open now…" (one file) and the link dialog's "Open now" send `load`; a file already on the playlist plays that item. Not in the browser test |
 | WEB-13.11 | Playlist limits and chunked adds | C-13.11 | ✅ | `player/controller.ts:190-191` | Chunks of 100 |
 | WEB-13.12 | Automatic matching: duration first, then name | C-13.12 | ✅ | `core/media.ts:41-70` | unit (`auto-maps duration then name, each file once`, `keeps manual mappings`) |
 | WEB-13.13 | "Choose my file…" per item | C-13.13 | ✅ | `player/controller.ts:197-209` | e2e (📁 per item, "Choose file…") |
-| WEB-13.14 | "Match my files…" (folder or several files) | C-13.14 | 🟨 | `ui/ScreenView.tsx:132-139` | Dropping files matches them; no button and no folder |
+| WEB-13.14 | "Match my files…" (folder or several files) | C-13.14 | ✅ | `player/controller.ts` (`matchFiles`), `ui/ScreenView.tsx` | "Match my files…" and "Match a folder…" for anyone, without adding; "Matched n of m items". e2e; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-13.15 | "Pick your file" when an unmapped item comes up | C-13.15 | ✅ | `ui/ScreenView.tsx:260-273` | unit (`holds while the current item has no file loaded`), e2e |
 | WEB-13.16 | Duration tolerance max(2 s, 0.5%) | C-13.16 | ✅ | `core/media.ts:15-18` | unit |
 | WEB-13.17 | Name comparison | C-13.17 | ✅ | `core/media.ts:21-32` | unit |
@@ -361,8 +361,8 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-13.20 | Mixed playlists | C-13.20 | 🟨 | `player/controller.ts:81-85` | YouTube items show "Can't play here" |
 | WEB-13.21 | Resume position | C-13.21 | ⬜ |  | Not built |
 | WEB-13.22 | Watch alone, outside a screen | C-13.22 | ⬜ |  | Not built: nothing plays outside a screen |
-| WEB-13.P1 | Folders: `webkitdirectory` picker and dropped folders | Platform-only (C-13.2, C-13.14) | ⬜ | `ui/ScreenView.tsx:132-148` | `DataTransferItem.webkitGetAsEntry()` to walk dropped folders |
-| WEB-13.P2 | After a reload, files must be chosen again: say so | Platform-only | ⬜ | `player/controller.ts` | Optionally remember File System Access handles (Chromium) and ask for permission once |
+| WEB-13.P1 | Folders: `webkitdirectory` picker and dropped folders | Platform-only (C-13.2, C-13.14) | 🟨 | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`) | `webkitdirectory` picker; dropped folders walked with `webkitGetAsEntry()` (top level). Not in the browser test |
+| WEB-13.P2 | After a reload, files must be chosen again: say so | Platform-only | ✅ | `ui/ScreenView.tsx` ("Choose your copy") | The prompt says browsers forget chosen files on a reload; remembering File System Access handles stays optional; checked by code review and tests on 2026-12-01, not by hand |
 
 ## WEB-14. External media: links and YouTube
 
@@ -370,7 +370,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-14.1 | Add a link: direct URL or YouTube, detected | C-14.1 | ✅ | `ui/ScreenView.tsx:663-705`, `core/media.ts:89-99` | unit (`YouTube ids`) |
 | WEB-14.2 | Direct URL items play on every viewer | C-14.2 | ✅ | `player/controller.ts:99-103` | Limited to the browser's codecs; UI: manual |
-| WEB-14.3 | URL items get a duration, so they end and auto-advance | C-14.3 | ⬜ | `ui/ScreenView.tsx:683-687` | Links are added with `duration: null` |
+| WEB-14.3 | URL items get a duration, so they end and auto-advance | C-14.3 | 🟨 | `core/media.ts` (`probeLinkDuration`), `ui/ScreenView.tsx` (`addLink`) | AC 1: links are probed (metadata, 10 s) before they're sent. AC 2 and 3 need the theatre's `item.duration` message (not built) |
 | WEB-14.5 | YouTube player | C-14.5 | ⬜ | `player/controller.ts:81-85` | "YouTube items don't play in the web client yet. Use Kino for Windows for this one." |
 | WEB-14.6 | YouTube sync rules | C-14.6 | 🟨 | `core/sync.ts:53-62` | `YOUTUBE_SETTINGS` exists in `core/sync.ts`, unused |
 | WEB-14.7 | Ads and YouTube buffering count as buffering | C-14.7 | ⬜ |  | Not built |
@@ -611,3 +611,4 @@ the official YouTube IFrame player with Kino's own controls (WEB-14.5); a Kino-o
   viewer's overrides was refused when it kept an allow the editor couldn't grant (WEB-8.7). A held seek key lost a
   press when an anchor arrived between presses (fixed on Windows too).
 - 2026-12-01: the Windows player layout on the web (WEB-12.12, 🟨) with the same Fluent System Icons (WEB-23.4, 🟨).
+- 2026-12-01: step 6 (playlist parity): Match my files and the reload note ✅; folders, Move down and drag, Open now, link durations (client side) 🟨.

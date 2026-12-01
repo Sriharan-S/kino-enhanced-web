@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { diag, watchVideo } from "../core/diag";
-import { DIRECTORY_JOIN, seekTimeAt, seekXAt, youTubeId, youTubeWatchUrl } from "../core/media";
+import { DIRECTORY_JOIN, probeLinkDuration, seekTimeAt, seekXAt, topLevelMedia, youTubeId, youTubeWatchUrl } from "../core/media";
 import { load, store, type TheatreEntry } from "../core/net";
 import { expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
@@ -285,10 +285,11 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [s, togglePlay, seekBy, fullscreen, playback, wake]);
 
-  const onDrop = (e: React.DragEvent) => {
+  const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    const files = [...e.dataTransfer.files];
+    if (e.dataTransfer.types.includes(PLAYLIST_ROW)) return; // a playlist row being reordered
+    const files = await droppedFiles(e.dataTransfer);
     if (files.length === 0) return;
     if (item?.kind === "local" && controller.currentNeedsFile && files.length === 1) void controller.pickFor(item.id, files[0]!);
     else void controller.offerFiles(files, canAdd, !item);
@@ -301,6 +302,27 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     input.accept = "video/*,audio/*,.mkv,.mov,.avi,.ts,.m2ts,.flac,.opus";
     input.onchange = () => then([...(input.files ?? [])]);
     input.click();
+  };
+
+  /** A folder: its top-level media files, in natural order (C-13.2). */
+  const pickFolder = (then: (files: File[]) => void) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.webkitdirectory = true;
+    input.onchange = () => {
+      const all = [...(input.files ?? [])].map((f) => ({ name: f.name, path: f.webkitRelativePath || f.name, file: f }));
+      then(topLevelMedia(all).map((x) => x.file));
+    };
+    input.click();
+  };
+
+  /** One link, either added at the end or opened now; its length is probed first so it can auto-advance (C-14.3). */
+  const addLink = async (it: { kind: "url" | "youtube"; name: string; duration: null; url: string }, now: boolean) => {
+    setLinkOpen(false);
+    const duration = it.kind === "url" ? await probeLinkDuration(it.url) : null;
+    const item = { ...it, duration };
+    if (now || !s.currentItem) s.load(item);
+    else s.addToPlaylist([item]);
   };
 
   const startClick = () => {
@@ -430,6 +452,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
                   {item.duration !== null && <span className="muted"> · {formatTime(item.duration)}</span>}
                 </p>
                 <p className="muted small">Kino never sends video. Pick your own copy of this file, or drop it here.</p>
+                <p className="muted small">Browsers forget the files you chose when the page reloads, so choose it again after a reload.</p>
                 <button className="btn primary" onClick={() => pickFiles(false, (f) => f[0] && void controller.pickFor(item.id, f[0]))}>
                   Choose file…
                 </button>
@@ -521,7 +544,11 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
               session={s}
               controller={controller}
               onAddFiles={() => pickFiles(true, (f) => void controller.offerFiles(f, true))}
+              onAddFolder={() => pickFolder((f) => void controller.offerFiles(f, true))}
               onAddLink={() => setLinkOpen(true)}
+              onOpenFile={() => pickFiles(false, (f) => f[0] && void controller.offerFiles(f, true, true))}
+              onMatchFiles={() => pickFiles(true, (f) => void controller.matchFiles(f))}
+              onMatchFolder={() => pickFolder((f) => void controller.matchFiles(f))}
               onPickFor={(it) => pickFiles(false, (f) => f[0] && void controller.pickFor(it.id, f[0]))}
             />
           )}
@@ -535,11 +562,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
         <LinkDialog
           canExternal={s.can(Permissions.PlaylistAddExternal)}
           onClose={() => setLinkOpen(false)}
-          onAdd={(it) => {
-            setLinkOpen(false);
-            if (s.currentItem) s.addToPlaylist([it]);
-            else s.load(it);
-          }}
+          onAdd={(it, now) => void addLink(it, now)}
         />
       )}
     </div>
@@ -830,15 +853,25 @@ function Playlist({
   session: s,
   controller,
   onAddFiles,
+  onAddFolder,
   onAddLink,
+  onOpenFile,
+  onMatchFiles,
+  onMatchFolder,
   onPickFor,
 }: {
   session: ScreenSession;
   controller: MediaController;
   onAddFiles: () => void;
+  onAddFolder: () => void;
   onAddLink: () => void;
+  onOpenFile: () => void;
+  onMatchFiles: () => void;
+  onMatchFolder: () => void;
   onPickFor: (item: Item) => void;
 }) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
   const canAdd = s.can(Permissions.PlaylistAdd);
   const canAddLink = s.can(Permissions.PlaylistAddExternal);
   const canRemove = s.can(Permissions.PlaylistRemove);
@@ -850,8 +883,14 @@ function Playlist({
         <button className="btn small" disabled={!canAdd} onClick={onAddFiles}>
           ＋ Files
         </button>
+        <button className="btn small" disabled={!canAdd} onClick={onAddFolder} title="Adds the folder's videos (not its subfolders)">
+          ＋ Folder
+        </button>
         <button className="btn small" disabled={!canAddLink} onClick={onAddLink}>
           ＋ Link
+        </button>
+        <button className="btn small" disabled={!canAdd} onClick={onOpenFile} title="Play one file now, after the current item">
+          Open now…
         </button>
         <span className="spacer" />
         {s.can(Permissions.ScreenSettings) && (
@@ -865,6 +904,15 @@ function Playlist({
           </label>
         )}
       </div>
+      <div className="row small" style={{ marginBottom: 10, flexWrap: "wrap", gap: 6 }}>
+        <span className="muted">Your copies:</span>
+        <button className="btn small ghost" onClick={onMatchFiles} title="Match files on this device to the playlist, without adding them">
+          Match my files…
+        </button>
+        <button className="btn small ghost" onClick={onMatchFolder} title="Match a folder's files to the playlist, without adding them">
+          Match a folder…
+        </button>
+      </div>
       {s.playlist.length === 0 ? (
         <p className="muted small">The playlist is empty.</p>
       ) : (
@@ -873,7 +921,34 @@ function Playlist({
             const m = it.kind === "local" ? controller.matchFor(it) : null;
             const current = s.currentItem?.id === it.id;
             return (
-              <div key={it.id} className={`list-item ${current ? "current" : ""}`}>
+              <div
+                key={it.id}
+                className={`list-item ${current ? "current" : ""}${dragId === it.id ? " dragging" : ""}${dropAt === i && dragId ? " drop-here" : ""}`}
+                draggable={canReorder}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(PLAYLIST_ROW, it.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDragId(it.id);
+                }}
+                onDragOver={(e) => {
+                  if (!dragId) return;
+                  e.preventDefault();
+                  setDropAt(i);
+                }}
+                onDrop={(e) => {
+                  const id = e.dataTransfer.getData(PLAYLIST_ROW);
+                  if (!id) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (id !== it.id) s.moveItem(id, i);
+                  setDragId(null);
+                  setDropAt(null);
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setDropAt(null);
+                }}
+              >
                 <div style={{ minWidth: 0 }}>
                   <div className="name" title={it.name}>
                     {current && "▶ "}
@@ -906,6 +981,11 @@ function Playlist({
                   {canReorder && i > 0 && (
                     <button className="btn small ghost" title="Move up" onClick={() => s.moveItem(it.id, i - 1)}>
                       ↑
+                    </button>
+                  )}
+                  {canReorder && i < s.playlist.length - 1 && (
+                    <button className="btn small ghost" title="Move down" onClick={() => s.moveItem(it.id, i + 1)}>
+                      ↓
                     </button>
                   )}
                   {canPlay && !current && (
@@ -1020,13 +1100,14 @@ function LinkDialog({
   onClose,
 }: {
   canExternal: boolean;
-  onAdd: (item: { kind: "url" | "youtube"; name: string; duration: null; url: string }) => void;
+  onAdd: (item: { kind: "url" | "youtube"; name: string; duration: null; url: string }, openNow: boolean) => void;
   onClose: () => void;
 }) {
   const [url, setUrl] = useState("");
   const yt = youTubeId(url);
   const direct = /^https?:\/\/\S+$/i.test(url.trim());
   const ok = canExternal && (yt !== null || direct);
+  const [openNow, setOpenNow] = useState(false);
   return (
     <Dialog title="Add a link" onClose={onClose}>
       <p className="muted small">A direct video link (MP4, WebM…) or a YouTube video. Everyone streams it from the source.</p>
@@ -1034,11 +1115,11 @@ function LinkDialog({
         onSubmit={(e) => {
           e.preventDefault();
           if (!ok) return;
-          if (yt) onAdd({ kind: "youtube", name: `YouTube ${yt}`, duration: null, url: youTubeWatchUrl(yt) });
+          if (yt) onAdd({ kind: "youtube", name: `YouTube ${yt}`, duration: null, url: youTubeWatchUrl(yt) }, openNow);
           else {
             const u = new URL(url.trim());
             const name = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() ?? u.hostname);
-            onAdd({ kind: "url", name: name.slice(0, 200) || u.hostname, duration: null, url: u.toString() });
+            onAdd({ kind: "url", name: name.slice(0, 200) || u.hostname, duration: null, url: u.toString() }, openNow);
           }
         }}
       >
@@ -1049,11 +1130,41 @@ function LinkDialog({
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!ok}>
+          <button className="btn" disabled={!ok} onClick={() => setOpenNow(true)} title="Play it now, after the current item">
+            Open now
+          </button>
+          <button className="btn primary" disabled={!ok} onClick={() => setOpenNow(false)}>
             Add
           </button>
         </div>
       </form>
     </Dialog>
   );
+}
+
+/** Drag type of a playlist row being reordered (so a row dropped on the stage isn't taken for files). */
+const PLAYLIST_ROW = "application/x-kino-item";
+
+/** Dropped files, and the top-level media of dropped folders (C-13.2, WEB-13.P1). */
+async function droppedFiles(dt: DataTransfer): Promise<File[]> {
+  const entries = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
+  if (!entries.some((e) => e.isDirectory)) return [...dt.files];
+  const out: File[] = [];
+  for (const entry of entries) {
+    if (entry.isFile) out.push(await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej)));
+    else if (entry.isDirectory) {
+      const reader = (entry as FileSystemDirectoryEntry).createReader();
+      const children: FileSystemEntry[] = [];
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((res, rej) => reader.readEntries(res, rej));
+        if (batch.length === 0) break;
+        children.push(...batch);
+      }
+      const files = await Promise.all(
+        children.filter((c) => c.isFile).map((c) => new Promise<File>((res, rej) => (c as FileSystemFileEntry).file(res, rej))),
+      );
+      out.push(...topLevelMedia(files.map((f) => ({ name: f.name, path: f.name, file: f }))).map((x) => x.file));
+    }
+  }
+  return out;
 }

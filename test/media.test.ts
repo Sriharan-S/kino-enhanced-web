@@ -251,3 +251,17 @@ describe("seek bar preview (C-12.4)", () => {
     expect(seekTimeAt(seekXAt(37.5, 216, 100), 216, 100)).toBeCloseTo(37.5);
   });
 });
+
+describe("adding a folder (C-13.2)", () => {
+  it("takes the top level only, media files, in natural order", async () => {
+    const { topLevelMedia } = await import("../src/core/media");
+    const files = [
+      { name: "ep10.mkv", path: "Show/ep10.mkv" },
+      { name: "ep2.mkv", path: "Show/ep2.mkv" },
+      { name: "notes.txt", path: "Show/notes.txt" },
+      { name: "extra.mkv", path: "Show/Extras/extra.mkv" },
+      { name: "ep1.mp4", path: "Show/ep1.mp4" },
+    ];
+    expect(topLevelMedia(files).map((f) => f.name)).toEqual(["ep1.mp4", "ep2.mkv", "ep10.mkv"]);
+  });
+});
