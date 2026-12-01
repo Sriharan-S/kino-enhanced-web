@@ -170,9 +170,13 @@ try {
   await host.evaluate(() => {
     window.__sent = [];
     const orig = WebSocket.prototype.send;
+    window.__seeks = [];
     WebSocket.prototype.send = function (d) {
-      const m = /"type":"(play|pause)"/.exec(typeof d === "string" ? d : "");
+      const text = typeof d === "string" ? d : "";
+      const m = /"type":"(play|pause)"/.exec(text);
       if (m) window.__sent.push(m[1]);
+      const seek = /"type":"seek".*?"to":([-\d.e]+)/.exec(text);
+      if (seek) window.__seeks.push(Number(seek[1]));
       return orig.call(this, d);
     };
   });
@@ -197,6 +201,48 @@ try {
   await host.locator("body").press(" ");
   await sleep(1500);
   check((await hostSent()).join(",") === "pause", "Space elsewhere toggles once");
+
+  // ↓ and ↑ step this device's volume by 5% (C-12.7); Home restarts the item for everyone.
+  const volume = () => host.evaluate(() => ({ v: document.querySelector("video").volume, m: document.querySelector("video").muted }));
+  const vol0 = await volume();
+  await host.locator("body").press("ArrowDown");
+  const vol1 = await volume();
+  await host.locator("body").press("ArrowUp");
+  const vol2 = await volume();
+  await host.evaluate((m) => (document.querySelector("video").muted = m), vol0.m);
+  check(
+    Math.abs(vol0.v - 0.05 - vol1.v) < 0.001 && Math.abs(vol2.v - vol0.v) < 0.001,
+    `↓ and ↑ step the volume by 5% (${vol0.v} → ${vol1.v} → ${vol2.v})`,
+  );
+  await host.evaluate(() => window.__seeks.splice(0));
+  await host.locator("body").press("Home");
+  await sleep(1000);
+  const homeSeeks = await host.evaluate(() => window.__seeks.splice(0));
+  check(homeSeeks.length === 1 && homeSeeks[0] === 0, `Home sends one seek to 0 (${homeSeeks.join(",")})`);
+
+  // Fullscreen (C-12.13): the bars fade after 3 s without input while playing, and come back on a mouse move.
+  await host.locator("body").press("f");
+  await sleep(500);
+  if (await host.evaluate(() => !!document.fullscreenElement)) {
+    // The pointer is still on the play button from the clicks above, and the bars stay while it rests on them.
+    const box = await host.locator(".video-box").boundingBox();
+    await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    check(!(await host.evaluate(() => document.querySelector(".stage")?.classList.contains("idle"))), "fullscreen controls show at first");
+    await host.locator("body").press(" ");
+    await sleep(3800);
+    const hidden = await host.evaluate(() => document.querySelector(".stage")?.classList.contains("idle"));
+    await host.mouse.move(300, 300);
+    await host.mouse.move(320, 310);
+    await sleep(300);
+    const shown = await host.evaluate(() => !document.querySelector(".stage")?.classList.contains("idle"));
+    check(hidden && shown, `fullscreen controls hide after 3 s while playing, and a mouse move brings them back (${hidden}, ${shown})`);
+    await host.evaluate(() => document.exitFullscreen());
+    await host.locator("body").press(" ");
+    await sleep(1000);
+    await hostSent();
+  } else {
+    console.log("     (skipped: this browser didn't enter fullscreen)");
+  }
 
   // Diagnostics (screen settings): a log of anchors, commands and player actions, downloaded as a text file.
   await viewer.getByRole("button", { name: "Settings" }).click();

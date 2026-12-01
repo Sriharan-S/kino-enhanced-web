@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 132 · 🟨 52 · ⬜ 105 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 132 · 🟨 54 · ⬜ 106 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -106,7 +106,7 @@ bug.
 
 ## Order of work for the web
 
-Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after step 9.
+Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after step 10.
 
 1. **Stop harming others' screens:** WEB-14.8 (until YouTube plays, send `item.ended` at once and tell the viewer),
    WEB-12.10 (media keys), WEB-11.P1 (background tabs), WEB-4.4 and WEB-4.3, WEB-4.11, WEB-3.7 (8-sample burst).
@@ -116,12 +116,14 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
    WEB-6.2, WEB-6.9, WEB-6.10.
 4. **People:** WEB-10.3, WEB-10.5, WEB-10.6, WEB-9.4 (viewer menu), WEB-7.1 to WEB-7.4, WEB-7.8, WEB-9.1 to WEB-9.3,
    WEB-8.2, WEB-8.5 to WEB-8.7.
-5. **Playlist parity:** WEB-13.2, WEB-13.P1, WEB-13.14, WEB-13.7, WEB-13.10, WEB-14.3, WEB-13.P2.
-6. **YouTube:** WEB-14.P1, WEB-14.5 to WEB-14.10.
-7. **Subtitles:** WEB-17.P1, WEB-17.1 to WEB-17.12.
-8. **Picture and sound:** WEB-16.1 to WEB-16.6, WEB-16.P1, WEB-12.4, WEB-12.5, WEB-12.7, WEB-12.11.
-9. **Formats:** WEB-15.2 to WEB-15.5.
-10. **Platform:** WEB-12.P2, WEB-12.8, WEB-20.2, WEB-20.4, WEB-20.7, WEB-20.P4, WEB-20.P5, WEB-0.P1, WEB-0.11,
+5. **Player controls (moved ahead by the owner, 2026-12-01):** WEB-12.13 and WEB-12.7 (done, by-hand check pending),
+   then WEB-12.12 (the Windows layout of §15.4, with the same icons) and WEB-12.4.
+6. **Playlist parity:** WEB-13.2, WEB-13.P1, WEB-13.14, WEB-13.7, WEB-13.10, WEB-14.3, WEB-13.P2.
+7. **YouTube:** WEB-14.P1, WEB-14.5 to WEB-14.10.
+8. **Subtitles:** WEB-17.P1, WEB-17.1 to WEB-17.12.
+9. **Picture and sound:** WEB-16.1 to WEB-16.6, WEB-16.P1, WEB-12.5, WEB-12.11.
+10. **Formats:** WEB-15.2 to WEB-15.5.
+11. **Platform:** WEB-12.P2, WEB-12.8, WEB-20.2, WEB-20.4, WEB-20.7, WEB-20.P4, WEB-20.P5, WEB-0.P1, WEB-0.11,
     WEB-2.3, WEB-21.P1, WEB-3.P1, WEB-3.P2, WEB-5.P1, WEB-13.21, WEB-13.22.
 
 
@@ -321,11 +323,14 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-12.4 | Seek bar with hover preview time | C-12.4 | ⬜ | `ui/ScreenView.tsx:380-398` | A plain range input |
 | WEB-12.5 | Audio track selection | C-12.5 | ⬜ |  | Not built (WEB-12.P4) |
 | WEB-12.6 | Fullscreen | C-12.6 | ✅ | `ui/ScreenView.tsx:106-109` | Button, F, double-click on the video; UI: manual |
-| WEB-12.7 | Keyboard shortcuts | C-12.7 | 🟨 | `ui/ScreenView.tsx` | Space/K, ←/→, J/L, M, F; missing ↑/↓, N/P and Home; ignored while typing or with Ctrl, Alt or Meta. Space on a focused button presses only that button, and a held key doesn't repeat play/pause; a double-click on the picture is fullscreen only (it used to send play and pause). e2e |
+| WEB-12.7 | Keyboard shortcuts | C-12.7 | 🟨 | `core/shortcuts.ts`, `ui/ScreenView.tsx` | Every key of C-12.7 (↑/↓, N/P and Home added), with the Windows app's rules: whatever has focus except text entry; a focused button keeps Space and Enter; a focused list or other slider keeps its arrows; held toggles don't repeat; held seeks step four times a second; ignored with Ctrl, Alt or Meta. Unit (`shortcuts.test.ts`), e2e (Space, ↓/↑, Home); by-hand check pending |
 | WEB-12.8 | Touch gestures | C-12.8 | ⬜ |  | Not built |
 | WEB-12.9 | Buffering and end-of-file detection | C-12.9 | ✅ | `player/html5.ts:30-33` | `seeking`, or `readyState < HAVE_FUTURE_DATA` while playing |
 | WEB-12.10 | System media controls go through the screen | C-12.10 | ✅ | `ui/mediaSession.ts` | Media Session: play, pause, stop, next, previous, seek forward/back and seek-to go through the screen with the same permissions; metadata shows the item and screen. Browser test checks the metadata; media keys checked by hand |
 | WEB-12.11 | Keep the display awake while playing | C-12.11 | ⬜ |  | No Wake Lock |
+| WEB-12.12 | Player layout | C-12.12 | ⬜ | `ui/ScreenView.tsx` | Not yet: text and emoji buttons in one row; the Windows layout (§15.4) is next in the order of work |
+| WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); by-hand check pending |
+| WEB-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | 🟨 | `ui/ScreenView.tsx` (`onVideoClick`) | 250 ms wait before a click toggles. e2e (a double-click sends nothing, a click sends play); by-hand check pending |
 | WEB-12.P1 | Autoplay policy: "Click to start" when the browser blocks playback | Platform-only | ✅ | `player/html5.ts:41-43`, `ui/ScreenView.tsx:274-280` | UI: manual |
 | WEB-12.P2 | Phone and tablet browsers | Platform-only | ⬜ | `ui/styles.css:535-550` | iOS Safari: `volume` is read-only (hide the slider), only the `<video>` can go fullscreen (`webkitEnterFullscreen`), a tap is needed for sound; Android Chrome; layouts from 320 px |
 | WEB-12.P3 | Picture-in-picture keeps sync (optional) | Platform-only | ⬜ |  | The engine keeps driving the same `<video>`; check controls and the hold state |
@@ -596,3 +601,4 @@ the official YouTube IFrame player with Kino's own controls (WEB-14.5); a Kino-o
 - 2026-11-25: chat checked by hand (WEB-18.1 to WEB-18.6 ✅; WEB-18.7 waits for moderation). Step 3 (running a screen: settings, close, ready check, personal offset, invite panel, pasted links): implemented with unit and browser tests; 🟨 until checked by hand.
 - 2026-11-25: step 4 (people: viewer menu, mute, kick, ban, roles page, role assignment, overrides, co-hosts, handing over, device icons, ping bands): implemented with unit, live and browser tests; WEB-8.10 and WEB-9.5 ✅, the rest 🟨 until checked by hand.
 - 2026-11-26: checked by hand: screen settings (WEB-5.11, WEB-5.11.1 to WEB-5.11.5, WEB-5.11.7), personal offset (WEB-11.20) and chat mute (WEB-9.1, WEB-18.7) ✅. A mixed-platform sync report is under "Open bug reports". New: WEB-14.11 (a link that won't play says why; the failed links in the hand check answered 403) and WEB-19.8 (diagnostics download), both 🟨. WEB-12.7: a double-click on the picture no longer sends play and pause, and Space on a focused button no longer toggles twice.
+- 2026-12-01: the owner moved the player controls ahead (new step 5). Done now: fullscreen controls fade with the pointer (WEB-12.13) and every keyboard shortcut with the Windows rules (WEB-12.7), both 🟨 until checked by hand. New: WEB-12.12 (layout, ⬜), WEB-12.13, WEB-12.14 (click and double-click, 🟨).

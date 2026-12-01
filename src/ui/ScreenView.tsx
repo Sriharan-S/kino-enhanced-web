@@ -14,6 +14,7 @@ import { RolesDialog } from "./Roles";
 import { Ping, Viewers } from "./Viewers";
 import { bindMediaSession } from "./mediaSession";
 import { MAX_FLOATING_REACTIONS, REACTION_MS } from "../core/chat";
+import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
 
 interface Props {
   session: ScreenSession;
@@ -24,6 +25,12 @@ interface Props {
 
 /** How long a click on the video waits to see whether it becomes a double-click. */
 const DOUBLE_CLICK_MS = 250;
+
+/** In fullscreen the bars fade after this long without mouse, touch or keyboard input, while playing (C-12.13). */
+const HIDE_CONTROLS_MS = 3000;
+
+/** Held seek keys step at most this often. */
+const SEEK_REPEAT_MS = 250;
 
 export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const controller = useMemo(() => new MediaController(s, playback), [s, playback]);
@@ -42,6 +49,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const [linkOpen, setLinkOpen] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const [idle, setIdle] = useState(false);
 
   useSubscribe(s.changed);
 
@@ -159,30 +167,96 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   );
   useEffect(() => () => void (clickTimer.current && clearTimeout(clickTimer.current)), []);
 
-  // Keyboard shortcuts (ignored while typing).
+  // Fullscreen controls (C-12.13): the bars lie over the picture and fade after 3 s without input while playing, and
+  // the pointer hides with them. They stay while the pointer is on them, while the offset pop-up is open, and while
+  // paused (checked again every second).
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerOnBars = useRef(false);
+  const wake = useCallback(() => {
+    setIdle(false);
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    const check = () => {
+      const stage = stageRef.current;
+      idleTimer.current = null;
+      if (!stage || document.fullscreenElement !== stage) return; // windowed: the bars always show
+      const playing = s.engine.anchor?.state === "playing";
+      const busy = pointerOnBars.current || !!stage.querySelector(".offset-pop");
+      if (playing && !busy) setIdle(true);
+      else idleTimer.current = setTimeout(check, 1000);
+    };
+    idleTimer.current = setTimeout(check, HIDE_CONTROLS_MS);
+  }, [s]);
+  useEffect(() => {
+    const onFullscreen = () => wake();
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+    };
+  }, [wake]);
+  const onStagePointer = (e: React.PointerEvent) => {
+    pointerOnBars.current = e.target instanceof Element && !!e.target.closest(".topbar, .controls");
+    wake();
+  };
+
+  // Keyboard shortcuts (C-12.7, core/shortcuts.ts): whatever has focus, except text entry. A focused button keeps
+  // Space and Enter (so the play button isn't pressed twice); a focused list or other slider keeps its arrows.
+  const lastSeekKey = useRef(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable]") || e.ctrlKey || e.metaKey || e.altKey) return;
-      // Space on a focused button presses that button (the play button included); toggling here too would flip
-      // playback twice.
-      if (e.key === " " && t.closest("button, a, summary, [role=button], [role=menuitem], [role=menuitemcheckbox], [role=tab]")) return;
-      if (e.key === " " || e.key === "k") {
-        e.preventDefault();
-        if (e.repeat) return; // holding the key down mustn't flip playback back and forth
-        togglePlay(`key ${e.key === " " ? "space" : "k"}`);
-      } else if (e.key === "f") fullscreen();
-      else if (e.key === "m") playback.video.muted = !playback.video.muted;
-      else if (e.key === "ArrowLeft") seekBy(-5);
-      else if (e.key === "ArrowRight") seekBy(5);
-      else if (e.key === "j") seekBy(-10);
-      else if (e.key === "l") seekBy(10);
-      else return;
-      setVersion((v) => v + 1);
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const focus = focusKind(target, stageRef.current?.querySelector(".controls .seek") ?? null);
+      if (focus !== "text") wake(); // any key brings the fullscreen controls back
+      const shortcut = resolveShortcut(e.key, focus, e.repeat);
+      if (!shortcut) return;
+      e.preventDefault();
+      const v = playback.video;
+      switch (shortcut.action) {
+        case "togglePlay":
+          togglePlay(`key ${e.key === " " ? "space" : e.key.toLowerCase()}`);
+          break;
+        case "seek": {
+          const now = performance.now();
+          if (e.repeat && now - lastSeekKey.current < SEEK_REPEAT_MS) return;
+          lastSeekKey.current = now;
+          seekBy(shortcut.seconds);
+          break;
+        }
+        case "volumeUp":
+          v.volume = Math.min(1, Math.round((v.volume + VOLUME_STEP) * 100) / 100);
+          v.muted = false;
+          break;
+        case "volumeDown":
+          v.volume = Math.max(0, Math.round((v.volume - VOLUME_STEP) * 100) / 100);
+          v.muted = v.volume === 0;
+          break;
+        case "toggleMute":
+          v.muted = !v.muted;
+          break;
+        case "toggleFullscreen":
+          fullscreen();
+          break;
+        case "next":
+          if (s.can(Permissions.PlaybackSkip)) s.skip(true);
+          break;
+        case "previous":
+          if (s.can(Permissions.PlaybackSkip)) s.skip(false);
+          break;
+        case "restart":
+          if (s.can(Permissions.PlaybackSeek) && s.engine.anchor) {
+            diag.add("ui", "restart (key home)");
+            s.seek(0);
+          }
+          break;
+        case "none":
+          break;
+      }
+      setVersion((n) => n + 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, seekBy, fullscreen, playback]);
+  }, [s, togglePlay, seekBy, fullscreen, playback, wake]);
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -212,8 +286,10 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   return (
     <div className="screen">
       <div
-        className="stage"
+        className={`stage${idle ? " idle" : ""}`}
         ref={stageRef}
+        onPointerMove={onStagePointer}
+        onPointerDown={onStagePointer}
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);

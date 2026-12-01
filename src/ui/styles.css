@@ -422,6 +422,51 @@ label.check {
   max-width: 320px;
 }
 
+/* Fullscreen (C-12.13): the bars lie over the picture and fade after 3 s without input while playing; the pointer
+   hides with them. Notices and toasts stay above the bars. */
+.stage:fullscreen {
+  display: block;
+}
+.stage:fullscreen .video-box {
+  position: absolute;
+  inset: 0;
+}
+.stage:fullscreen .topbar,
+.stage:fullscreen .controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  border: 0;
+  color: #e8eaf6;
+  transition: opacity 200ms ease;
+}
+.stage:fullscreen .topbar {
+  top: 0;
+  padding-bottom: 28px;
+  background: linear-gradient(rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.45) 60%, rgb(0 0 0 / 0));
+}
+.stage:fullscreen .controls {
+  bottom: 0;
+  padding-top: 28px;
+  background: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / 0.45) 40%, rgb(0 0 0 / 0.8));
+}
+.stage.idle:fullscreen .topbar,
+.stage.idle:fullscreen .controls {
+  opacity: 0;
+  pointer-events: none;
+}
+.stage.idle:fullscreen,
+.stage.idle:fullscreen * {
+  cursor: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage:fullscreen .topbar,
+  .stage:fullscreen .controls {
+    transition-duration: 100ms;
+  }
+}
+
 .controls {
   display: grid;
   gap: 4px;
