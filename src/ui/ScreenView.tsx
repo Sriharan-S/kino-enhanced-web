@@ -6,7 +6,8 @@ import { expectedAt, type Item, Permissions, type ServerError } from "../core/pr
 import type { ScreenSession } from "../core/session";
 import { MediaController } from "../player/controller";
 import type { Html5Playback } from "../player/html5";
-import { Dialog, describeError, formatTime, useSubscribe } from "./common";
+import { clockTime, Dialog, describeError, formatTime, useSubscribe } from "./common";
+import { Icon } from "./Icon";
 import { ChatPanel } from "./Chat";
 import { ReadyBanner } from "./Ready";
 import { SettingsDialog } from "./Settings";
@@ -115,6 +116,13 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const canAddLink = s.can(Permissions.PlaylistAddExternal);
   const canSkip = s.can(Permissions.PlaybackSkip);
   const item = s.currentItem;
+  const connected = s.viewers.filter((v) => v.connected !== false).length;
+  // Chat and playlist from the bottom bar: the side panel isn't in fullscreen, so leave it first.
+  const showTab = (t: "viewers" | "playlist" | "chat") => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    setTab(t);
+    if (t === "chat") setUnread(0);
+  };
 
   const togglePlay = useCallback(
     (via: string) => {
@@ -317,38 +325,40 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
         onDrop={onDrop}
       >
         <div className="topbar">
-          <img src="/kino.png" alt="" width={22} height={22} />
-          <div className="title" title={s.screen?.name}>
-            {s.screen?.visibility === "private" && "🔒 "}
-            {s.screen?.name}
+          <div className="top-left">
+            <div className="title" title={item?.name}>
+              {item?.name ?? "Nothing playing"}
+            </div>
+            <div className="screen-line small">
+              <button className="link" onClick={() => setTab("viewers")} title="Show viewers">
+                {connected} viewer{connected === 1 ? "" : "s"}
+              </button>
+              <span className="sep">|</span>
+              <span className="screen-name" data-code={s.code} title={`Screen code ${s.code}`}>
+                {s.screen?.visibility === "private" && (
+                  <span title="Private screen" className="lock">
+                    <Icon name="lock" size={14} />
+                  </span>
+                )}
+                {s.screen?.name}
+              </span>
+              <span className="sep">|</span>
+              <span title="Round trip to the theatre">
+                <Ping rtt={Number.isFinite(s.clock.rttMs) ? s.clock.rttMs : null} />
+              </span>
+              <span>{theatre.name}</span>
+              {s.reconnecting && <span className="reconnecting">Reconnecting…</span>}
+            </div>
           </div>
-          <span className="badge mono" title="Screen code">
-            {s.code}
-          </span>
-          <span className="muted small">{theatre.name}</span>
-          {s.reconnecting && (
-            <span className="badge" style={{ color: "var(--warn)" }}>
-              Reconnecting…
-            </span>
-          )}
           <span className="spacer" />
-          {s.can(Permissions.ReadyCheck) && (
-            <button
-              className="btn small"
-              disabled={!!s.ready && !s.ready.done}
-              onClick={s.startReadyCheck}
-              title="Ask everyone if they're ready"
-            >
-              Ready check
+          {(s.can(Permissions.ScreenSettings) || s.can(Permissions.ScreenInvite)) && (
+            <button className="btn ghost" onClick={() => setSettingsOpen(true)} title="Invite and screen settings">
+              <Icon name="settings" />
+              Screen settings
             </button>
           )}
-          <button className="btn small" onClick={() => setSettingsOpen(true)}>
-            Settings
-          </button>
-          <button className="btn small" onClick={() => setInviteOpen(true)}>
-            Invite
-          </button>
-          <button className="btn small danger" onClick={() => onLeave()}>
+          <button className="btn ghost" onClick={() => onLeave()} title="Leave the screen">
+            <Icon name="leave" />
             Leave
           </button>
         </div>
@@ -468,8 +478,12 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           canToggle={canToggle && !!item}
           canSeek={canSeek && !!item}
           canSkip={canSkip}
+          unread={unread}
           onToggle={() => togglePlay("play button")}
+          onSeekBy={seekBy}
           onFullscreen={fullscreen}
+          onChat={() => showTab("chat")}
+          onPlaylist={() => showTab("playlist")}
         />
       </div>
 
@@ -496,7 +510,12 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
         </div>
         <div className="side-body" style={{ display: tab === "chat" ? "none" : undefined }}>
           {tab === "viewers" ? (
-            <Viewers session={s} onOpenRoles={() => setRolesOpen(true)} />
+            <Viewers
+              session={s}
+              onOpenRoles={() => setRolesOpen(true)}
+              onInvite={() => setInviteOpen(true)}
+              onSettings={() => setSettingsOpen(true)}
+            />
           ) : (
             <Playlist
               session={s}
@@ -533,8 +552,12 @@ function Controls(props: {
   canToggle: boolean;
   canSeek: boolean;
   canSkip: boolean;
+  unread: number;
   onToggle: () => void;
+  onSeekBy: (seconds: number) => void;
   onFullscreen: () => void;
+  onChat: () => void;
+  onPlaylist: () => void;
 }) {
   const { session: s, playback, canToggle, canSeek, canSkip } = props;
   useSubscribe(s.ticked);
@@ -546,52 +569,90 @@ function Controls(props: {
   const pos = playback.position ?? (anchor ? expectedAt(anchor, s.clock.theatreNowMs) : 0);
   const st = s.engine.status;
   const driftMs = Math.round(st.drift * 1000);
+  const index = s.playlist.findIndex((i) => i.id === s.currentItem?.id);
+  const muted = v.muted || v.volume === 0;
+  const commit = () => {
+    if (scrub !== null) s.seek(scrub);
+    setScrub(null);
+  };
 
   return (
     <div className="controls">
-      <input
-        className="seek"
-        type="range"
-        min={0}
-        max={duration ?? 0}
-        step={0.1}
-        value={scrub ?? pos}
-        disabled={!canSeek || !duration}
-        onChange={(e) => setScrub(Number(e.target.value))}
-        onPointerUp={() => {
-          if (scrub !== null) s.seek(scrub);
-          setScrub(null);
-        }}
-        onKeyUp={() => {
-          if (scrub !== null) s.seek(scrub);
-          setScrub(null);
-        }}
-        aria-label="Seek"
-      />
+      <div className="seek-row">
+        <span className="time mono" aria-label="Elapsed">
+          {clockTime(scrub ?? pos)}
+        </span>
+        <input
+          className="seek"
+          type="range"
+          min={0}
+          max={duration ?? 0}
+          step={0.1}
+          value={scrub ?? pos}
+          disabled={!canSeek || !duration}
+          onChange={(e) => setScrub(Number(e.target.value))}
+          onPointerUp={commit}
+          onKeyUp={commit}
+          aria-label="Seek"
+          title={scrub !== null ? clockTime(scrub) : undefined}
+        />
+        <span className="time mono muted" aria-label="Duration">
+          {clockTime(duration)}
+        </span>
+      </div>
       <div className="bar">
-        <button className="btn icon ghost" disabled={!canSkip} onClick={() => s.skip(false)} title="Previous">
-          ⏮
+        <button
+          className="btn icon ghost"
+          disabled={!canToggle}
+          onClick={props.onToggle}
+          title={playing ? "Pause (Space or K)" : "Play (Space or K)"}
+          aria-label={playing ? "Pause" : "Play"}
+        >
+          <Icon name={playing ? "pause" : "play"} />
         </button>
-        <button className="btn icon" disabled={!canToggle} onClick={props.onToggle} title={playing ? "Pause (space)" : "Play (space)"}>
-          {playing ? "⏸" : "▶"}
+        <button
+          className="btn icon ghost"
+          disabled={!canSeek}
+          onClick={() => props.onSeekBy(-10)}
+          title="Back 10 s (J)"
+          aria-label="Back 10 seconds"
+        >
+          <Icon name="back10" />
         </button>
-        <button className="btn icon ghost" disabled={!canSkip} onClick={() => s.skip(true)} title="Next">
-          ⏭
+        <button
+          className="btn icon ghost"
+          disabled={!canSeek}
+          onClick={() => props.onSeekBy(10)}
+          title="Forward 10 s (L)"
+          aria-label="Forward 10 seconds"
+        >
+          <Icon name="forward10" />
         </button>
-        <span className="time">
-          {formatTime(scrub ?? pos)} / {formatTime(duration)}
-        </span>
-        <span className="spacer" />
-        <span className="sync-readout" title="Sync status: drift from the shared timeline and current speed">
-          {zoneText(st.zone)}
-          {["inSync", "correcting", "host", "settling"].includes(st.zone) ? ` · ${driftMs >= 0 ? "+" : ""}${driftMs} ms` : ""}
-          {st.rate !== 1 ? ` · ${(st.rate * 100).toFixed(1)}%` : ""}
-        </span>
-        <span className="sync-readout" title="Your ping to the theatre (updates after every clock sync)">
-          <Ping rtt={Number.isFinite(s.clock.rttMs) ? s.clock.rttMs : null} />
-        </span>
-        <button className="btn icon ghost" onClick={() => (v.muted = !v.muted)} title="Mute (m)">
-          {v.muted || v.volume === 0 ? "🔇" : "🔊"}
+        <button
+          className="btn icon ghost"
+          disabled={!canSkip || index <= 0}
+          onClick={() => s.skip(false)}
+          title="Previous item (P)"
+          aria-label="Previous item"
+        >
+          <Icon name="previous" />
+        </button>
+        <button
+          className="btn icon ghost"
+          disabled={!canSkip || index < 0 || index >= s.playlist.length - 1}
+          onClick={() => s.skip(true)}
+          title="Next item (N)"
+          aria-label="Next item"
+        >
+          <Icon name="next" />
+        </button>
+        <button
+          className="btn icon ghost gap-left"
+          onClick={() => (v.muted = !v.muted)}
+          title={muted ? "Unmute (M)" : "Mute (M)"}
+          aria-label={muted ? "Unmute" : "Mute"}
+        >
+          <Icon name={muted ? "volumeMuted" : v.volume < 0.5 ? "volumeLow" : "volumeHigh"} />
         </button>
         <input
           className="volume"
@@ -606,9 +667,38 @@ function Controls(props: {
           }}
           aria-label="Volume"
         />
+        <span className="sync-readout" title="Sync status: drift from the shared timeline and current speed">
+          {zoneText(st.zone)}
+          {["inSync", "correcting", "host", "settling"].includes(st.zone) ? ` · ${driftMs >= 0 ? "+" : ""}${driftMs} ms` : ""}
+          {st.rate !== 1 ? ` · ${(st.rate * 100).toFixed(1)}%` : ""}
+        </span>
+        <span className="spacer" />
+        <button
+          className="btn icon ghost"
+          disabled
+          title="Audio track: browsers don't list a file's audio tracks yet (WEB-12.P4)"
+          aria-label="Audio track"
+        >
+          <Icon name="audioTrack" />
+        </button>
+        <button className="btn icon ghost" disabled title="Subtitles: coming to the web app" aria-label="Subtitles">
+          <Icon name="subtitles" />
+        </button>
+        <button
+          className="btn icon ghost"
+          onClick={props.onChat}
+          title="Open chat"
+          aria-label={props.unread > 0 ? `Open chat, ${props.unread} unread` : "Open chat"}
+        >
+          <Icon name="chat" />
+          {props.unread > 0 && <span className="dot-count">{props.unread > 99 ? "99+" : props.unread}</span>}
+        </button>
+        <button className="btn icon ghost" onClick={props.onPlaylist} title="Open playlist" aria-label="Open playlist">
+          <Icon name="playlist" />
+        </button>
         <OffsetControl session={s} />
-        <button className="btn icon ghost" onClick={props.onFullscreen} title="Fullscreen (f)">
-          ⛶
+        <button className="btn icon ghost" onClick={props.onFullscreen} title="Fullscreen (F)" aria-label="Fullscreen">
+          <Icon name={document.fullscreenElement ? "exitFullScreen" : "fullScreen"} />
         </button>
       </div>
     </div>
@@ -638,10 +728,12 @@ function OffsetControl({ session: s }: { session: ScreenSession }) {
       <button
         className={`btn icon ghost ${ms !== 0 ? "on" : ""}`}
         onClick={() => setOpen((o) => !o)}
-        title="Personal sync offset"
+        title="Picture and sound: personal sync offset"
+        aria-label="Picture and sound"
         aria-expanded={open}
       >
-        ⏱{ms !== 0 ? ` ${ms > 0 ? "+" : ""}${ms}` : ""}
+        <Icon name="pictureAndSound" />
+        {ms !== 0 ? ` ${ms > 0 ? "+" : ""}${ms}` : ""}
       </button>
       {open && (
         <div className="offset-pop card" role="dialog" aria-label="Personal sync offset">

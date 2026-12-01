@@ -86,7 +86,7 @@ try {
     .catch(async (e) => {
       throw new Error(`no screen view; page says: ${await host.locator("#root").innerText()}`, { cause: e });
     });
-  const code = (await host.locator(".topbar .badge.mono").textContent()).trim();
+  const code = (await host.locator(".topbar .screen-name").getAttribute("data-code")).trim();
   check(/^[0-9A-Z]{6}$/.test(code), `host created screen ${code}`);
 
   const [chooser] = await Promise.all([host.waitForEvent("filechooser"), host.getByRole("button", { name: "Open files…" }).click()]);
@@ -192,9 +192,9 @@ try {
   await sleep(1500);
   check((await hostSent()).join(",") === "play", "a single click on the video plays");
   // Space while the play button has focus presses it once (not the button and the shortcut both).
-  await host.getByTitle("Pause (space)").click();
+  await host.getByTitle("Pause (Space or K)").click();
   await sleep(1000);
-  await host.getByTitle("Play (space)").press(" ");
+  await host.getByTitle("Play (Space or K)").press(" ");
   await sleep(1500);
   const pressed = (await hostSent()).join(",");
   check(pressed === "pause,play", `clicking the play button, then Space on it, toggles twice in all (${pressed})`);
@@ -245,7 +245,7 @@ try {
   }
 
   // Diagnostics (screen settings): a log of anchors, commands and player actions, downloaded as a text file.
-  await viewer.getByRole("button", { name: "Settings" }).click();
+  await viewer.getByRole("button", { name: "Settings…", exact: true }).click();
   const [dl] = await Promise.all([viewer.waitForEvent("download"), viewer.getByRole("button", { name: "Download diagnostics" }).click()]);
   const logText = readFileSync(await dl.path(), "utf8");
   check(
@@ -258,7 +258,7 @@ try {
   check(!logText.includes("my copy.webm"), "diagnostics don't contain local file names");
   await viewer.locator(".dialog").getByRole("button", { name: "Done" }).click();
   // The host added the clip, so its commands carried the name; the log mustn't.
-  await host.getByRole("button", { name: "Settings" }).click();
+  await host.getByRole("button", { name: "Screen settings", exact: true }).click();
   const [hostDl] = await Promise.all([host.waitForEvent("download"), host.getByRole("button", { name: "Download diagnostics" }).click()]);
   const hostLog = readFileSync(await hostDl.path(), "utf8");
   check(/send\s+load/.test(hostLog) && !hostLog.includes("Test Clip"), "the host's diagnostics don't contain the file it added");
@@ -406,12 +406,12 @@ try {
   await host.getByRole("button", { name: /^Viewers/ }).click();
 
   // Screen settings (C-5.11): the host renames and limits the screen; every client follows; viewers see them read-only.
-  await host.getByRole("button", { name: "Settings", exact: true }).click();
+  await host.getByRole("button", { name: "Screen settings", exact: true }).click();
   await host.locator(".dialog label.field", { hasText: "Name" }).locator("input").fill("Browser e2e renamed");
   await host.locator(".dialog label.field", { hasText: "Max viewers" }).locator("input").fill("5");
   await host.locator(".dialog").getByRole("button", { name: "Save" }).click();
   const renamed = await viewer
-    .locator(".topbar .title", { hasText: "Browser e2e renamed" })
+    .locator(".topbar .screen-name", { hasText: "Browser e2e renamed" })
     .waitFor({ timeout: 10_000 })
     .then(
       () => true,
@@ -419,13 +419,15 @@ try {
     );
   check(renamed, "a renamed screen shows the new name for the viewer");
   await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
-  await viewer.getByRole("button", { name: "Settings", exact: true }).click();
+  await viewer.getByRole("button", { name: /^Viewers/ }).click(); // settings, invite and the ready check are on the Viewers tab
+  await viewer.getByRole("button", { name: "Settings…", exact: true }).click();
   const readOnly = (await viewer.getByText("Only the host or someone with permission can change these.").count()) > 0;
   const nameEditable = await viewer.locator(".dialog label.field", { hasText: "Name" }).locator("input").isEditable();
   check(readOnly && !nameEditable, "viewers without permission see the settings read-only");
   await viewer.locator(".dialog").getByRole("button", { name: "Done" }).click();
 
   // Ready check (C-11.19): the host asks, the viewer sees the tally and answers, the result shows.
+  await host.getByRole("button", { name: /^Viewers/ }).click();
   await host.getByRole("button", { name: "Ready check" }).click();
   const prompt = await viewer
     .locator(".banner", { hasText: "asks: ready?" })
@@ -447,8 +449,8 @@ try {
   check(everyone, 'the result "Everyone is ready" shows when all have answered');
 
   // Invite (C-6.9, C-6.10): copy code and a sharing sentence; a new code needs confirming and reaches every client.
-  const oldCode = (await host.locator(".topbar .badge.mono").textContent()).trim();
-  await host.getByRole("button", { name: "Invite" }).click();
+  const oldCode = (await host.locator(".topbar .screen-name").getAttribute("data-code")).trim();
+  await host.getByRole("button", { name: "Invite…" }).click();
   const sentence = await host.locator(".dialog label.field", { hasText: "Message to share" }).locator("input").inputValue();
   check(
     sentence.includes(oldCode) && sentence.startsWith("Join my screen on Kino:"),
@@ -459,7 +461,7 @@ try {
   check((await host.getByText("The old code and links stop working").count()) === 1, "a new code asks for confirmation first");
   await host.locator(".dialog .actions").getByRole("button", { name: "New code", exact: true }).click();
   const newCodeShown = await viewer
-    .waitForFunction((old) => (document.querySelector(".topbar .badge.mono")?.textContent ?? old).trim() !== old, oldCode, {
+    .waitForFunction((old) => (document.querySelector(".topbar .screen-name")?.getAttribute("data-code") ?? old).trim() !== old, oldCode, {
       timeout: 10_000,
     })
     .then(
@@ -467,10 +469,10 @@ try {
       () => false,
     );
   check(newCodeShown, "the new code reaches the viewer");
-  await host.waitForFunction((old) => document.querySelector(".topbar .badge.mono")?.textContent?.trim() !== old, oldCode, {
+  await host.waitForFunction((old) => (document.querySelector(".topbar .screen-name")?.getAttribute("data-code") ?? old) !== old, oldCode, {
     timeout: 10_000,
   });
-  const code2 = (await host.locator(".topbar .badge.mono").textContent()).trim();
+  const code2 = (await host.locator(".topbar .screen-name").getAttribute("data-code")).trim();
   const oldGone = (await fetch(`${theatre}/resolve/${oldCode}`)).status === 404;
   check(oldGone && code2 !== oldCode, `the old code stops working (${oldCode} → ${code2})`);
   await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
@@ -685,7 +687,7 @@ try {
   check(refused, "and can't rejoin");
 
   // The host closes the screen (C-5.13): it asks first; the viewer returns to the lobby with the reason.
-  await host.getByRole("button", { name: "Settings", exact: true }).click();
+  await host.getByRole("button", { name: "Screen settings", exact: true }).click();
   await host.getByRole("button", { name: "Close screen…" }).click();
   check((await host.getByText("Close the screen for everyone?").count()) === 1, "closing asks first");
   await host.getByRole("button", { name: "Close it" }).click();

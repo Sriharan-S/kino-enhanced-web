@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 166 · 🟨 20 · ⬜ 106 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 166 · 🟨 22 · ⬜ 104 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -116,8 +116,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
    WEB-6.2, WEB-6.9, WEB-6.10.
 4. **People:** WEB-10.3, WEB-10.5, WEB-10.6, WEB-9.4 (viewer menu), WEB-7.1 to WEB-7.4, WEB-7.8, WEB-9.1 to WEB-9.3,
    WEB-8.2, WEB-8.5 to WEB-8.7.
-5. **Player controls (moved ahead by the owner, 2026-12-01):** WEB-12.13 and WEB-12.7 (done, by-hand check pending),
-   then WEB-12.12 (the Windows layout of §15.4, with the same icons) and WEB-12.4.
+5. **Player controls (moved ahead by the owner, 2026-12-01):** WEB-12.13, WEB-12.7 and WEB-12.12 (done), then WEB-12.4.
 6. **Playlist parity:** WEB-13.2, WEB-13.P1, WEB-13.14, WEB-13.7, WEB-13.10, WEB-14.3, WEB-13.P2.
 7. **YouTube:** WEB-14.P1, WEB-14.5 to WEB-14.10.
 8. **Subtitles:** WEB-17.P1, WEB-17.1 to WEB-17.12.
@@ -328,7 +327,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-12.9 | Buffering and end-of-file detection | C-12.9 | ✅ | `player/html5.ts:30-33` | `seeking`, or `readyState < HAVE_FUTURE_DATA` while playing |
 | WEB-12.10 | System media controls go through the screen | C-12.10 | ✅ | `ui/mediaSession.ts` | Media Session: play, pause, stop, next, previous, seek forward/back and seek-to go through the screen with the same permissions; metadata shows the item and screen. Browser test checks the metadata; media keys checked by hand |
 | WEB-12.11 | Keep the display awake while playing | C-12.11 | ⬜ |  | No Wake Lock |
-| WEB-12.12 | Player layout | C-12.12 | ⬜ | `ui/ScreenView.tsx` | Not yet: text and emoji buttons in one row; the Windows layout (§15.4) is next in the order of work |
+| WEB-12.12 | Player layout | C-12.12 | 🟨 | `ui/ScreenView.tsx` (top bar, `Controls`), `ui/Viewers.tsx`, `ui/Icon.tsx` | The Windows layout: title and "N viewers \| screen \| ping ● theatre" on top, Screen settings for those who may change something there, Leave; seek row with hh:mm:ss times; the same icon buttons. Invite, Settings (read-only for viewers, with diagnostics) and Ready check moved to the Viewers tab. Audio track and subtitles are shown disabled until WEB-12.P4 and phase 17. No chapter marks: browsers don't expose a file's chapters. e2e; checked from a browser-test screenshot, not by hand |
 | WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); fixed in the review: notices and toasts move clear of the bars; a pause by anyone brings them back; a tap that wakes the bars doesn't also play or pause; not covered by a test |
 | WEB-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | ✅ | `ui/ScreenView.tsx` (`onVideoClick`) | 250 ms wait before a click toggles. e2e (a double-click sends nothing, a click sends play); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-12.P1 | Autoplay policy: "Click to start" when the browser blocks playback | Platform-only | ✅ | `player/html5.ts:41-43`, `ui/ScreenView.tsx:274-280` | UI: manual |
@@ -514,7 +513,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-23.3.5 | Elevation | C-23.3.5 | ⬜ |  |  |
 | WEB-23.3.6 | Motion | C-23.3.6 | ⬜ |  |  |
 | WEB-23.3.7 | Token pipeline (one source, generated per platform) | C-23.3.7 | ⬜ |  |  |
-| WEB-23.4 | Iconography and app icon | C-23.4 | ⬜ |  |  |
+| WEB-23.4 | Iconography and app icon | C-23.4 | 🟨 | `ui/icons.generated.ts`, `scripts/make-icons.mjs` | Pulled forward for the player bars and the Viewers tab: Fluent System Icons, the same as Windows; the rest still uses text and emoji |
 | WEB-23.5 | Component library specification | C-23.5 | ⬜ |  | Sub-tasks C-23.5.1 to C-23.5.18 below |
 | WEB-23.6 | Layouts per form factor | C-23.6 | ⬜ |  |  |
 | WEB-23.6.2 | Responsive browser | C-23.6.2 | ⬜ |  |  |
@@ -611,3 +610,4 @@ the official YouTube IFrame player with Kino's own controls (WEB-14.5); a Kino-o
   fullscreen overlays sat under the bars and a pause didn't bring them back (WEB-12.13); and, in the theatre, saving a
   viewer's overrides was refused when it kept an allow the editor couldn't grant (WEB-8.7). A held seek key lost a
   press when an anchor arrived between presses (fixed on Windows too).
+- 2026-12-01: the Windows player layout on the web (WEB-12.12, 🟨) with the same Fluent System Icons (WEB-23.4, 🟨).

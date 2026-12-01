@@ -27,6 +27,7 @@ const ICONS = {
   leave: "arrow_exit",
   invite: "person_add",
   readyCheck: "checkmark_circle",
+  lock: "lock_closed",
 };
 
 const lines = [];

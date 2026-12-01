@@ -349,11 +349,53 @@ label.check {
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
+.topbar .top-left {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
 .topbar .title {
   font-weight: 600;
+  font-size: 1.05rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.screen-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.screen-line .sep {
+  opacity: 0.5;
+}
+.screen-line .screen-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.screen-line .reconnecting {
+  color: var(--warn);
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+button.link:hover {
+  text-decoration: underline;
+}
+.icon {
+  display: block;
+  flex: none;
 }
 .video-box {
   position: relative;
@@ -493,8 +535,41 @@ label.check {
 .controls .bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   flex-wrap: wrap;
+}
+.controls .seek-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.controls .seek-row .seek {
+  flex: 1;
+  min-width: 0;
+}
+.controls .time {
+  font-size: 0.85rem;
+}
+.controls .gap-left {
+  margin-left: 8px;
+}
+.controls .sync-readout {
+  margin-left: 8px;
+}
+.controls .btn.icon {
+  position: relative;
+}
+.dot-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.65rem;
+  line-height: 16px;
 }
 .seek {
   width: 100%;

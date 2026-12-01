@@ -24,6 +24,13 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
   );
 }
 
+/** Player time labels: hh:mm:ss, the same as the Windows app (C-12.12). */
+export function clockTime(seconds: number | null | undefined): string {
+  const s = seconds === null || seconds === undefined || !Number.isFinite(seconds) ? 0 : Math.max(0, Math.floor(seconds));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(Math.floor(s / 3600))}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+}
+
 export function formatTime(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return "--:--";
   const s = Math.max(0, Math.floor(seconds));

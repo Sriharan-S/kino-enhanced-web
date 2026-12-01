@@ -1,11 +1,12 @@
 // The Viewers tab (spec §12, §7–§9): who is here, on what, how far away, whether they are in sync, and what you may do
 // to each of them.
 import { useEffect, useRef, useState } from "react";
-import type { ViewerInfo } from "../core/protocol";
+import { Permissions, type ViewerInfo } from "../core/protocol";
 import { latencyBand, type ViewerAction, viewerActions } from "../core/rbac";
 import type { ScreenSession } from "../core/session";
 import { ConfirmDialog, useSubscribe } from "./common";
 import { OverridesDialog } from "./Roles";
+import { Icon } from "./Icon";
 
 const STATUS: Record<string, { icon: string; text: string }> = {
   sync: { icon: "🟢", text: "in sync" },
@@ -59,7 +60,17 @@ export function Ping({ rtt }: { rtt: number | null | undefined }) {
 
 type Pending = { kind: "ban" | "makeHost"; viewer: ViewerInfo } | { kind: "permissions"; viewer: ViewerInfo } | null;
 
-export function Viewers({ session: s, onOpenRoles }: { session: ScreenSession; onOpenRoles: () => void }) {
+export function Viewers({
+  session: s,
+  onOpenRoles,
+  onInvite,
+  onSettings,
+}: {
+  session: ScreenSession;
+  onOpenRoles: () => void;
+  onInvite: () => void;
+  onSettings: () => void;
+}) {
   useSubscribe(s.changed);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
@@ -105,6 +116,26 @@ export function Viewers({ session: s, onOpenRoles }: { session: ScreenSession; o
         <button className="btn small" onClick={onOpenRoles}>
           Roles
         </button>
+      </div>
+      <div className="row" style={{ marginBottom: 8, flexWrap: "wrap" }}>
+        <button className="btn small" onClick={onInvite}>
+          <Icon name="invite" size={16} />
+          Invite…
+        </button>
+        <button className="btn small" onClick={onSettings} title="Screen settings (read-only without permission) and diagnostics">
+          Settings…
+        </button>
+        {s.can(Permissions.ReadyCheck) && (
+          <button
+            className="btn small"
+            disabled={!!s.ready && !s.ready.done}
+            onClick={s.startReadyCheck}
+            title="Ask everyone if they're ready"
+          >
+            <Icon name="readyCheck" size={16} />
+            Ready check
+          </button>
+        )}
       </div>
       <div className="list">
         {sorted.map((v) => {

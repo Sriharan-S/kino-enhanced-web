@@ -69,4 +69,5 @@ your browser's local storage. File names and lengths of the files you add are sh
 
 ## Licence
 
-[GNU GPL v3.0 or later](LICENSE).
+[GNU GPL v3.0 or later](LICENSE). The player icons are [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons)
+(MIT), generated into `src/ui/icons.generated.ts` by `scripts/make-icons.mjs`.
