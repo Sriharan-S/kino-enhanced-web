@@ -220,6 +220,21 @@ try {
   const homeSeeks = await host.evaluate(() => window.__seeks.splice(0));
   check(homeSeeks.length === 1 && homeSeeks[0] === 0, `Home sends one seek to 0 (${homeSeeks.join(",")})`);
 
+  // Seek bar preview (C-12.4): hovering the middle shows about half the clip's length.
+  const seekBox = await host.locator(".controls .seek").boundingBox();
+  await host.mouse.move(seekBox.x + seekBox.width / 2, seekBox.y + seekBox.height / 2);
+  const preview = await host
+    .locator(".seek-preview")
+    .textContent({ timeout: 3000 })
+    .catch(() => null);
+  const clipLength = await host.evaluate(() => document.querySelector("video").duration);
+  const previewSeconds = preview ? preview.split(":").reduce((a, n) => a * 60 + Number(n), 0) : NaN;
+  check(
+    Math.abs(previewSeconds - clipLength / 2) <= 1.5,
+    `hovering the seek bar shows the time there (${preview} of ${clipLength.toFixed(0)} s)`,
+  );
+  await host.mouse.move(seekBox.x + seekBox.width / 2, seekBox.y - 200);
+
   // Fullscreen (C-12.13): the bars fade after 3 s without input while playing, and come back on a mouse move.
   await host.locator("body").press("f");
   await sleep(500);

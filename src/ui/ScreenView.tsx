@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { diag, watchVideo } from "../core/diag";
-import { DIRECTORY_JOIN, youTubeId, youTubeWatchUrl } from "../core/media";
+import { DIRECTORY_JOIN, seekTimeAt, seekXAt, youTubeId, youTubeWatchUrl } from "../core/media";
 import { load, store, type TheatreEntry } from "../core/net";
 import { expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
@@ -562,6 +562,9 @@ function Controls(props: {
   const { session: s, playback, canToggle, canSeek, canSkip } = props;
   useSubscribe(s.ticked);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null); // the time under the pointer
+  const [focused, setFocused] = useState(false);
+  const seekRef = useRef<HTMLInputElement>(null);
   const v = playback.video;
   const duration = playback.mediaDuration ?? s.currentItem?.duration ?? null;
   const anchor = s.engine.anchor;
@@ -582,20 +585,43 @@ function Controls(props: {
         <span className="time mono" aria-label="Elapsed">
           {clockTime(scrub ?? pos)}
         </span>
-        <input
-          className="seek"
-          type="range"
-          min={0}
-          max={duration ?? 0}
-          step={0.1}
-          value={scrub ?? pos}
-          disabled={!canSeek || !duration}
-          onChange={(e) => setScrub(Number(e.target.value))}
-          onPointerUp={commit}
-          onKeyUp={commit}
-          aria-label="Seek"
-          title={scrub !== null ? clockTime(scrub) : undefined}
-        />
+        <div
+          className="seek-wrap"
+          onPointerMove={(e) => {
+            const r = seekRef.current?.getBoundingClientRect();
+            if (r) setHover(seekTimeAt(e.clientX - r.left, r.width, duration));
+          }}
+          onPointerLeave={() => setHover(null)}
+        >
+          <input
+            ref={seekRef}
+            className="seek"
+            type="range"
+            min={0}
+            max={duration ?? 0}
+            step={0.1}
+            value={scrub ?? pos}
+            disabled={!canSeek || !duration}
+            onChange={(e) => setScrub(Number(e.target.value))}
+            onPointerUp={commit}
+            onKeyUp={commit}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            aria-label="Seek"
+            aria-valuetext={`${clockTime(scrub ?? pos)} of ${clockTime(duration)}`}
+          />
+          {(() => {
+            // Hover (C-12.4), else the drag, else the focused value.
+            const t = scrub ?? hover ?? (focused ? pos : null);
+            const width = seekRef.current?.clientWidth ?? 0;
+            if (t === null || !duration || width === 0) return null;
+            return (
+              <span className="seek-preview mono" style={{ left: seekXAt(t, width, duration) }} aria-hidden="true">
+                {clockTime(t)}
+              </span>
+            );
+          })()}
+        </div>
         <span className="time mono muted" aria-label="Duration">
           {clockTime(duration)}
         </span>

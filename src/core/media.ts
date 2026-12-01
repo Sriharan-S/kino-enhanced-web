@@ -144,3 +144,22 @@ export function probeDuration(file: File, timeoutMs = 15_000): Promise<number | 
     v.src = url;
   });
 }
+
+/** A range input's thumb width in px: its centre runs from half of it to the width minus half of it. */
+export const SEEK_THUMB_PX = 16;
+
+/**
+ * The time under a pointer at `x` px from the seek bar's left edge (C-12.4), with the thumb inset at both ends, or null
+ * when the length isn't known.
+ */
+export function seekTimeAt(x: number, width: number, duration: number | null, thumb = SEEK_THUMB_PX): number | null {
+  if (duration === null || !(duration > 0) || !(width > thumb)) return null;
+  const f = Math.min(1, Math.max(0, (x - thumb / 2) / (width - thumb)));
+  return f * duration;
+}
+
+/** Where (px from the left edge) the thumb's centre is for a time: the inverse of {@link seekTimeAt}. */
+export function seekXAt(t: number, width: number, duration: number, thumb = SEEK_THUMB_PX): number {
+  const f = duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 0;
+  return thumb / 2 + f * (width - thumb);
+}

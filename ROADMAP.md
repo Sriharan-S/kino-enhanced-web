@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 166 · 🟨 22 · ⬜ 104 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 167 · 🟨 22 · ⬜ 103 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -116,7 +116,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
    WEB-6.2, WEB-6.9, WEB-6.10.
 4. **People:** WEB-10.3, WEB-10.5, WEB-10.6, WEB-9.4 (viewer menu), WEB-7.1 to WEB-7.4, WEB-7.8, WEB-9.1 to WEB-9.3,
    WEB-8.2, WEB-8.5 to WEB-8.7.
-5. **Player controls (moved ahead by the owner, 2026-12-01):** WEB-12.13, WEB-12.7 and WEB-12.12 (done), then WEB-12.4.
+5. **Player controls (moved ahead by the owner, 2026-12-01):** WEB-12.13, WEB-12.7, WEB-12.12 and WEB-12.4 (done).
 6. **Playlist parity:** WEB-13.2, WEB-13.P1, WEB-13.14, WEB-13.7, WEB-13.10, WEB-14.3, WEB-13.P2.
 7. **YouTube:** WEB-14.P1, WEB-14.5 to WEB-14.10.
 8. **Subtitles:** WEB-17.P1, WEB-17.1 to WEB-17.12.
@@ -319,7 +319,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-12.1 | Playback engine integration | C-12.1 | ✅ | `player/html5.ts`, `player/controller.ts` | e2e (a real `<video>`) |
 | WEB-12.2 | Core playback controls | C-12.2 | ✅ | `ui/ScreenView.tsx:358-440` | e2e (play, seek, pause) |
 | WEB-12.3 | Fine playback rate with pitch correction | C-12.3 | ✅ | `player/html5.ts:10` | `preservesPitch = true` |
-| WEB-12.4 | Seek bar with hover preview time | C-12.4 | ⬜ | `ui/ScreenView.tsx:380-398` | A plain range input |
+| WEB-12.4 | Seek bar with hover preview time | C-12.4 | ✅ | `ui/ScreenView.tsx` (`Controls`), `core/media.ts` (`seekTimeAt`) | The time under the pointer, of the drag, or of the focused value, above the bar; elapsed and total beside it; with focus, ←/→ step 5 s. Unit and e2e (hovering the middle shows half the length); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-12.5 | Audio track selection | C-12.5 | ⬜ |  | Not built (WEB-12.P4) |
 | WEB-12.6 | Fullscreen | C-12.6 | ✅ | `ui/ScreenView.tsx:106-109` | Button, F, double-click on the video; UI: manual |
 | WEB-12.7 | Keyboard shortcuts | C-12.7 | ✅ | `core/shortcuts.ts`, `ui/ScreenView.tsx` | Every key of C-12.7 (↑/↓, N/P and Home added), with the Windows app's rules: whatever has focus except text entry; a focused button keeps Space and Enter; a focused list or other slider keeps its arrows; held toggles don't repeat; held seeks step four times a second; ignored with Ctrl, Alt or Meta. Unit (`shortcuts.test.ts`), e2e (Space, ↓/↑, Home); checked by code review and tests on 2026-12-01, not by hand |

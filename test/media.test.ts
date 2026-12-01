@@ -237,3 +237,17 @@ describe("typed screen codes (C-6.2)", () => {
     expect(normaliseCode("1OIL23")).toBe("101123");
   });
 });
+
+describe("seek bar preview (C-12.4)", () => {
+  it("maps the pointer to a time, with the thumb inset at both ends", async () => {
+    const { seekTimeAt, seekXAt } = await import("../src/core/media");
+    expect(seekTimeAt(8, 216, 100)).toBe(0); // the thumb's centre at the left end
+    expect(seekTimeAt(208, 216, 100)).toBe(100); // and at the right end
+    expect(seekTimeAt(108, 216, 100)).toBe(50);
+    expect(seekTimeAt(-20, 216, 100)).toBe(0); // clamped
+    expect(seekTimeAt(500, 216, 100)).toBe(100);
+    expect(seekTimeAt(108, 216, null)).toBeNull(); // unknown length
+    expect(seekXAt(50, 216, 100)).toBe(108);
+    expect(seekTimeAt(seekXAt(37.5, 216, 100), 216, 100)).toBeCloseTo(37.5);
+  });
+});
