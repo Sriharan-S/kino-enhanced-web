@@ -104,6 +104,13 @@ bug.
 |---|---|---|
 | 2026-11-26 | A web host playing a local MP4, with a Windows viewer and web viewers (Chrome on a PC and on Android) on other devices: the Windows viewer kept flipping between play and pause, and the web viewers jumped to 0:00 and back about every second. | Not reproduced: web host + Windows viewer + web viewer with an H.264/AAC MP4, a Windows host + web viewer, and a muted, minimised web host all stayed in sync. Next: a diagnostics file (WEB-19.8) from the host and a web viewer, and a Windows `--synclog`, from a session where it happens. Fixed on the way: a double-click on the picture sent play and pause, and Space on a focused button could toggle twice (WEB-12.7). |
 
+
+**2026-12-01, fix:** the owner saw it again, on Windows too. Cause: the host's app re-anchored the shared timeline to its
+own player's position whenever it drifted by 0.25 s, so a glitch on the host's device (a reload at 0:00, a stall, a
+background tab) jumped everyone, and back again on the next re-anchor. Now the theatre ignores `reanchor` and every
+player, the host's too, follows one timeline (speed for small drift, a seek over 3 s), WEB-11.15. Also: no new
+buffering hold for 10 s after one ends (the pause/play loop), and on Windows the seek bar no longer seeks when it loses
+the pointer without a drag. Waiting for the owner to confirm on their devices.
 ## Order of work for the web
 
 Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after step 10.
@@ -296,7 +303,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-11.12 | Smooth rate controller with pitch correction | C-11.12 | ✅ | `core/sync.ts:120-151`, `player/html5.ts:10` | unit (`RateController`), e2e; `preservesPitch` |
 | WEB-11.13 | Hard seek with learned seek latency | C-11.13 | ✅ | `core/sync.ts:384-406` | unit (`hard-seeks when far off, then learns the seek latency`, throttle tests) |
 | WEB-11.14 | Late anchors | C-11.14 | ✅ | `core/sync.ts:349-357` | unit (`host obeys a seek that arrives after its start time`) |
-| WEB-11.15 | Host re-anchor | C-11.15 | ✅ | `core/sync.ts:374-382` | unit (`host re-anchors instead of bending playback`) |
+| WEB-11.15 | One timeline: no host re-anchor | C-11.15 | ✅ | `core/sync.ts`, `core/session.ts` | The host follows the anchor like a viewer and never sends `reanchor`. Unit (a player that jumps to 0 is put back; a small drift is eased with speed) and browser test |
 | WEB-11.16 | Late join and reconnect catch-up | C-11.16 | ✅ | `core/sync.ts:337-347` | live, e2e (within 100 ms after play and seek) |
 | WEB-11.17 | Buffering policy "Wait for everyone" | C-11.17 | ✅ | `ui/ScreenView.tsx:197-206` | Banner "Waiting for …" with Resume anyway for `playback.toggle` holders; UI: manual |
 | WEB-11.18 | Playlist transitions | C-11.18 | ✅ | `core/sync.ts:328-335` | unit (`a shorter copy waits at its end without seek loops`) |

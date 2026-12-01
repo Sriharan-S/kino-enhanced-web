@@ -146,17 +146,16 @@ describe("SyncEngine", () => {
     within(h.trueDrift, -0.03, 0.03);
   });
 
-  it("host re-anchors instead of bending playback", () => {
+  it("eases a small drift back with speed, without seeking (the host too: one timeline for everyone)", () => {
     const h = new SimHarness();
-    h.engine.isHost = true;
-    let reported: number | null = null;
-    h.engine.onReanchor = (pos) => (reported = pos);
     h.player.pos = 20.6;
     h.player.paused = false;
     h.engine.applyAnchor(playing(20, h.theatreMs));
-    h.run(3);
-    expect(reported).not.toBeNull();
-    expect(h.player.speedHistory).toHaveLength(0);
+    h.run(60);
+    expect(h.player.seeks).toBe(0);
+    expect(h.player.speedHistory.length).toBeGreaterThan(0);
+    for (const sp of h.player.speedHistory) within(sp, 0.95, 1.05);
+    within(h.trueDrift, -0.1, 0.1);
   });
 
   it("applies a new anchor on arrival, not on the next tick", () => {
@@ -172,11 +171,8 @@ describe("SyncEngine", () => {
     within(h.trueDrift, -0.03, 0.03);
   });
 
-  it("host obeys a seek that arrives after its start time", () => {
+  it("obeys a seek that arrives after its start time", () => {
     const h = new SimHarness();
-    h.engine.isHost = true;
-    const reanchors: number[] = [];
-    h.engine.onReanchor = (pos) => reanchors.push(pos);
     h.player.pos = 104;
     h.player.paused = false;
     h.engine.applyAnchor(playing(104, h.theatreMs));
@@ -184,7 +180,18 @@ describe("SyncEngine", () => {
     h.engine.applyAnchor(playing(165.6, h.theatreMs - 100, 2));
     h.run(4);
     within(h.trueDrift, -0.25, 0.25);
-    expect(reanchors.some((p) => p < 160)).toBe(false);
+  });
+
+  it("a player that jumps to 0 by itself (a reload) is put back, and nothing else moves", () => {
+    const h = new SimHarness();
+    h.player.pos = 40;
+    h.player.paused = false;
+    h.engine.applyAnchor(playing(40, h.theatreMs));
+    h.run(3);
+    h.player.pos = 0; // the element reloaded
+    h.run(3);
+    within(h.trueDrift, -0.25, 0.25);
+    expect(h.engine.anchor?.position).toBe(40); // the shared timeline is untouched
   });
 
   it("viewer follows back-to-back seeks without waiting for the throttle", () => {
@@ -233,18 +240,14 @@ describe("SyncEngine", () => {
     within(h.trueDrift, 0.4, 0.6);
   });
 
-  it("waits at the end of a shorter copy instead of re-anchoring the host back", () => {
+  it("waits at the end of a shorter copy", () => {
     const h = new SimHarness();
-    h.engine.isHost = true;
-    const reanchors: number[] = [];
-    h.engine.onReanchor = (pos) => reanchors.push(pos);
     h.player.length = 20;
     h.player.pos = 18;
     h.player.paused = false;
     h.engine.applyAnchor(playing(18, h.theatreMs));
     h.run(6);
     expect(h.engine.status.zone).toBe("waiting");
-    expect(reanchors).toHaveLength(0);
   });
 
   it("holds paused while its file isn't loaded", () => {
@@ -291,6 +294,23 @@ describe("StatusReporter", () => {
     }
     return sent;
   }
+
+  it("a small drift eased back with speed still counts as in sync; a big one or a seek is catching up", () => {
+    const r = new StatusReporter();
+    let t = 0;
+    const feed = (zone: SyncZone, drift: number, seconds: number) => {
+      const sent: string[] = [];
+      for (const end = t + seconds * 1000; t < end; t += 250) {
+        const st = r.update(zone, false, t, drift);
+        if (st) sent.push(st);
+      }
+      return sent;
+    };
+    expect(feed("correcting", 0.14, 5)).toEqual([]);
+    expect(feed("correcting", 0.8, 3)).toEqual(["catching"]);
+    expect(feed("inSync", 0, 3)).toEqual(["sync"]);
+    expect(feed("seeking", 0.1, 3)).toEqual(["catching"]);
+  });
 
   it("ignores short buffering but reports two seconds", () => {
     const r = new StatusReporter();

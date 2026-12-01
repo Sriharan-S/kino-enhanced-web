@@ -16,6 +16,7 @@ import { Ping, Viewers } from "./Viewers";
 import { bindMediaSession } from "./mediaSession";
 import { MAX_FLOATING_REACTIONS, REACTION_MS } from "../core/chat";
 import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
+import { StatusReporter } from "../core/sync";
 
 interface Props {
   session: ScreenSession;
@@ -717,7 +718,7 @@ function Controls(props: {
           aria-label="Volume"
         />
         <span className="sync-readout" title="Sync status: drift from the shared timeline and current speed">
-          {zoneText(st.zone)}
+          {zoneText(st.zone, st.drift)}
           {["inSync", "correcting", "host", "settling"].includes(st.zone) ? ` · ${driftMs >= 0 ? "+" : ""}${driftMs} ms` : ""}
           {st.rate !== 1 ? ` · ${(st.rate * 100).toFixed(1)}%` : ""}
         </span>
@@ -822,12 +823,13 @@ function OffsetControl({ session: s }: { session: ScreenSession }) {
   );
 }
 
-function zoneText(zone: string) {
+function zoneText(zone: string, drift: number) {
   switch (zone) {
     case "inSync":
       return "● In sync";
     case "correcting":
-      return "◐ Catching up";
+      // A small drift is eased back with speed, unnoticed: that is still in sync (the same rule as the status others see).
+      return Math.abs(drift) < StatusReporter.catchingDrift ? "● In sync" : "◐ Catching up";
     case "seeking":
       return "↷ Jumping";
     case "buffering":

@@ -23,8 +23,6 @@ export interface SyncSettings {
   slewPerSecond: number;
   gain: number;
   minRateStep: number;
-  hostReanchor: number;
-  minReanchorIntervalMs: number;
 }
 
 export const DEFAULT_SETTINGS: SyncSettings = Object.freeze({
@@ -45,11 +43,9 @@ export const DEFAULT_SETTINGS: SyncSettings = Object.freeze({
   slewPerSecond: 0.005,
   gain: 0.1,
   minRateStep: 0.0005,
-  hostReanchor: 0.25,
-  minReanchorIntervalMs: 2000,
 });
 
-/** YouTube (§14.13): coarse rates only, so no rate correction; seek past 1.5 s; the host re-anchors later. */
+/** YouTube (§14.13): coarse rates only, so no rate correction; seek past 1.5 s. */
 export const YOUTUBE_SETTINGS: SyncSettings = Object.freeze({
   ...DEFAULT_SETTINGS,
   enterCorrection: 0.5,
@@ -58,7 +54,6 @@ export const YOUTUBE_SETTINGS: SyncSettings = Object.freeze({
   maxDeviation: 0,
   pausedSeekTolerance: 0.25,
   initialSeekLatency: 0.5,
-  hostReanchor: 0.75,
 });
 
 const OFFSET_REPLACE_THRESHOLD_MS = 100;
@@ -193,12 +188,10 @@ export class SyncEngine {
   private lastDisruption = -Infinity;
   private lastHardSeek = -Infinity;
   private lastPausedSeek = -Infinity;
-  private lastReanchor = -Infinity;
   private appliedSpeed = 1;
   private scheduledStartSeq = -1;
   private calibrateAfterSeek = false;
   private checkJump = false;
-  private anchorJump: number | null = null;
   private seekLatencies: number[] = [];
 
   /** Off until the session's clock is synced: anchors are stored but not acted on. */
@@ -206,13 +199,10 @@ export class SyncEngine {
   /** Only drive the player when `loadedItemId` is the anchor's item. */
   requireLoadedItem = false;
   loadedItemId: string | null = null;
-  /** The timeline authority re-anchors instead of being corrected. */
-  isHost = false;
   /** Local nudge in ms; positive = play later. */
   personalOffsetMs = 0;
   seekLatency: number;
   status: SyncStatus = { zone: "idle", drift: 0, rate: 1, seekLatency: 0 };
-  onReanchor: ((position: number, theatreTimeMs: number) => void) | null = null;
 
   constructor(
     private readonly player: Playback,
@@ -250,8 +240,6 @@ export class SyncEngine {
       this.anchorValue = anchor;
       return;
     }
-    const now = this.theatreNow();
-    this.anchorJump = !prev || prev.itemId !== anchor.itemId ? null : Math.abs(expectedAt(anchor, now) - expectedAt(prev, now));
     this.anchorValue = anchor;
     this.checkJump = true;
     this.lastHardSeek = -Infinity; // the throttle stops seek loops, not deliberate host seeks
@@ -349,11 +337,7 @@ export class SyncEngine {
     // First playing step after an anchor that arrived too late for its scheduled start: obey a real jump now.
     if (this.checkJump) {
       this.checkJump = false;
-      const gap = Math.abs(pos - expected);
-      const obey =
-        gap > this.s.hardSeek ||
-        (this.isHost && this.anchorJump !== null && this.anchorJump > this.s.enterCorrection && gap > this.s.enterCorrection);
-      if (obey) return this.hardSeekTo(expected, pos - expected, local);
+      if (Math.abs(pos - expected) > this.s.hardSeek) return this.hardSeekTo(expected, pos - expected, local);
     }
 
     if (local - this.lastDisruption < this.s.settleMs) return this.result("settling", pos - expected);
@@ -371,17 +355,8 @@ export class SyncEngine {
       this.seekLatency = this.seekLatencies.reduce((x, y) => x + y, 0) / this.seekLatencies.length;
     }
 
-    // Host: never bend its own playback; publish its real position instead.
-    if (this.isHost) {
-      if (Math.abs(drift) > this.s.hostReanchor && local - this.lastReanchor > this.s.minReanchorIntervalMs) {
-        this.lastReanchor = local;
-        this.drifts = [];
-        this.onReanchor?.(pos - offset, now);
-      }
-      return this.result("host", drift);
-    }
-
-    // Viewer: hard seek when far off, else smooth rate correction.
+    // Everyone, host included, follows the one shared timeline: a seek when far off, else a gentle speed change. Nobody's
+    // player rewrites the timeline, so a glitch on one device (a reload, a stall, a background tab) stays on that device.
     if (Math.abs(drift) > this.s.hardSeek) {
       if (local - this.lastHardSeek > this.s.minHardSeekIntervalMs) return this.hardSeekTo(expected, drift, local);
       this.resetRate();
@@ -426,6 +401,8 @@ export type ReportedStatus = "sync" | "catching" | "buffering" | "mismatch" | "w
 export class StatusReporter {
   static readonly bufferingDelayMs = 2000;
   static readonly debounceMs = 1000;
+  /** A drift smaller than this (seconds) is eased back quietly and still counts as in sync. */
+  static readonly catchingDrift = 0.5;
   private sent: ReportedStatus = "sync";
   private candidate: ReportedStatus | null = null;
   private candidateSince = 0;
@@ -435,7 +412,7 @@ export class StatusReporter {
     return this.sent;
   }
 
-  update(zone: SyncZone, mismatch: boolean, nowMs: number): ReportedStatus | null {
+  update(zone: SyncZone, mismatch: boolean, nowMs: number, drift = Infinity): ReportedStatus | null {
     const buffering = zone === "buffering";
     if (!buffering) this.bufferingSince = NaN;
     else if (Number.isNaN(this.bufferingSince)) this.bufferingSince = nowMs;
@@ -449,7 +426,7 @@ export class StatusReporter {
           ? "nofile"
           : mismatch
             ? "mismatch"
-            : zone === "correcting" || zone === "seeking"
+            : zone === "seeking" || (zone === "correcting" && Math.abs(drift) >= StatusReporter.catchingDrift)
               ? "catching"
               : zone === "settling" || zone === "starting" || zone === "buffering" || zone === "idle"
                 ? this.sent

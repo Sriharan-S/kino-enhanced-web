@@ -257,17 +257,17 @@ describe.skipIf(!api)("live theatre", () => {
       await waitFor(() => host.viewers.length === 2);
       host.setCoHost(co.self!.id, true);
       await waitFor(() => co.self?.coHost === 1);
-      expect(co.engine.isHost).toBe(false);
+      expect(co.isTimelineAuthority).toBe(false);
 
       host.dispose(); // the host leaves
       await waitFor(() => !!co.self?.actingHost);
-      expect(co.engine.isHost).toBe(true); // the acting host now leads the timeline
+      expect(co.isTimelineAuthority).toBe(true); // the acting host now runs the controls
       await waitFor(() => co.chat.some((m) => m.kind === "system" && /standing in/i.test(m.text ?? "")));
 
       back = await ScreenSession.joinResolved(api!, hostId, new SimPlayer(), resolved, "Host", null); // same device: the owner
       expect(back.isHost).toBe(true);
       await waitFor(() => co.self?.actingHost === false);
-      expect(co.engine.isHost).toBe(false);
+      expect(co.isTimelineAuthority).toBe(false);
       expect(co.self?.coHost).toBe(1);
     } finally {
       co.dispose();

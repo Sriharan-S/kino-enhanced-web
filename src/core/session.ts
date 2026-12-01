@@ -151,7 +151,6 @@ export class ScreenSession {
       settings,
     );
     this.engine.enabled = false;
-    this.engine.onReanchor = (position, at) => this.send("reanchor", { position, at });
   }
 
   get isHost() {
@@ -330,7 +329,6 @@ export class ScreenSession {
     this.viewers = viewers;
     const myId = self?.id ?? this.joined?.self.id;
     this.self = viewers.find((v) => v.id === myId) ?? self ?? this.self;
-    this.engine.isHost = isTimelineAuthority(this.self);
   }
 
   private lastViewersLog = "";
@@ -460,10 +458,7 @@ export class ScreenSession {
     this.lastTick = now;
     const st = this.engine.status;
     if (st.zone !== this.lastZone) {
-      diag.add(
-        "sync",
-        `zone ${this.lastZone} → ${st.zone} drift=${st.drift.toFixed(3)} rate=${st.rate.toFixed(4)} host=${this.engine.isHost}`,
-      );
+      diag.add("sync", `zone ${this.lastZone} → ${st.zone} drift=${st.drift.toFixed(3)} rate=${st.rate.toFixed(4)}`);
       this.lastZone = st.zone;
     }
     if (elapsed > GAP_MS) diag.add("sync", `tick gap ${Math.round(elapsed)} ms`);
@@ -473,7 +468,7 @@ export class ScreenSession {
         this.lastResync = now;
         void this.pingBurst(this.settings.burstSamples);
       }
-      const status = this.status.update(this.engine.status.zone, this.fileMismatch, now);
+      const status = this.status.update(this.engine.status.zone, this.fileMismatch, now, this.engine.status.drift);
       if (status) this.send("status", { value: status });
       if (now - this.lastResync >= this.settings.resyncEveryMs) {
         this.lastResync = now;
