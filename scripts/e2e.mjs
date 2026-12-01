@@ -461,6 +461,41 @@ try {
     .catch(() => null);
   check(/Matched 1 of 1 items/.test(matchedText ?? ""), `Match my files says how many matched (${matchedText})`);
   check((await viewer.locator(".side .list-item").count()) === 2, "matching adds nothing to the playlist");
+
+  // Subtitles (C-17): the host loads an SRT and shares it; it shows over the host's picture, and the viewer picks the
+  // shared file and sees it too.
+  await host.getByRole("button", { name: "Subtitles", exact: true }).click();
+  await host.locator(".subs-pop").getByLabel("Also share with viewers").check();
+  const [sc] = await Promise.all([
+    host.waitForEvent("filechooser"),
+    host.locator(".subs-pop").getByRole("button", { name: "Load a file…" }).click(),
+  ]);
+  await sc.setFiles({
+    name: "Test Clip.srt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("1\n00:00:00,000 --> 00:59:00,000\nKino subtitle test\n"),
+  });
+  const hostSub = await host
+    .locator(".subs-text", { hasText: "Kino subtitle test" })
+    .waitFor({ timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(hostSub, "a loaded SRT shows over the host's picture");
+  await viewer.getByRole("button", { name: "Subtitles", exact: true }).click();
+  const sharedChoice = viewer.locator(".subs-pop").getByLabel(/Shared by Host/);
+  const viewerSub = await sharedChoice
+    .waitFor({ timeout: 10_000 })
+    .then(() => sharedChoice.check())
+    .then(() => viewer.locator(".subs-text", { hasText: "Kino subtitle test" }).waitFor({ timeout: 10_000 }))
+    .then(
+      () => true,
+      () => false,
+    );
+  check(viewerSub, "the viewer picks the shared subtitles and sees them");
+  await host.locator(".subs-pop").getByRole("button", { name: "Close" }).click();
+  await viewer.locator(".subs-pop").getByRole("button", { name: "Close" }).click();
   await host.getByRole("button", { name: /^Viewers/ }).click();
 
   // Screen settings (C-5.11): the host renames and limits the screen; every client follows; viewers see them read-only.

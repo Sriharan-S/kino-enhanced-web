@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 177 · 🟨 21 · ⬜ 94 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 182 · 🟨 25 · ⬜ 85 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -413,18 +413,18 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-17.1 | Load an external subtitle file | C-17.1 | ⬜ |  |  |
-| WEB-17.2 | A same-named file next to the video | C-17.2 | ⬜ |  | Needs folder access |
-| WEB-17.3 | Formats: SRT, WebVTT, ASS/SSA | C-17.3 | ⬜ |  |  |
-| WEB-17.4 | Embedded tracks ("In the file") | C-17.4 | ⬜ |  |  |
-| WEB-17.6 | "Also share with viewers" (upload) | C-17.6 | 🟨 | `core/net.ts:159-169` (API only) | Upload with gzip and the 1 MB check exists; no UI |
-| WEB-17.7 | Stop sharing (unshare) | C-17.7 | ⬜ |  |  |
-| WEB-17.8 | Download shared subtitles | C-17.8 | 🟨 | `core/net.ts:171-180` (API only) | Download with gunzip exists; no UI |
-| WEB-17.9 | Viewer's choice per item | C-17.9 | ⬜ |  |  |
-| WEB-17.10 | Timing offset per file, ±10 s | C-17.10 | ⬜ |  |  |
-| WEB-17.11 | Style | C-17.11 | ⬜ |  |  |
-| WEB-17.12 | "{name} shared subtitles" announcement | C-17.12 | ⬜ |  | No chat to show it in |
-| WEB-17.P1 | Subtitle rendering in the browser | Platform-only (C-17.3) | ⬜ |  | VTT through `<track>`; SRT converted to VTT; ASS/SSA with a WebAssembly renderer (for example JASSUB) or converted with styles lost; style and offset applied locally |
+| WEB-17.1 | Load an external subtitle file | C-17.1 | ✅ | `ui/Subtitles.tsx` | "Load a file…" takes .srt, .vtt, .ass, .ssa, used at once as "Your file: {name}". e2e; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-17.2 | A same-named file next to the video | C-17.2 | 🟨 | `player/controller.ts` (`subtitleFor`), `core/subs.ts` (`matchesVideo`) | A subtitle file offered with the video (picked or dropped together, or in the folder) named after it (`movie.srt`, `movie.en.srt`) is listed as "Next to the video", not turned on. Unit (`matchesVideo`); not in the browser test |
+| WEB-17.3 | Formats: SRT, WebVTT, ASS/SSA | C-17.3 | 🟨 | `core/subs.ts` | SRT, WebVTT and ASS/SSA read and drawn by Kino over the picture; ASS styling and positions are dropped (the text is kept). Unit |
+| WEB-17.4 | Embedded tracks ("In the file") | C-17.4 | ⬜ |  | Browsers don't expose a file's embedded text tracks; needs the remux pipeline (WEB-15.4) |
+| WEB-17.6 | "Also share with viewers" (upload) | C-17.6 | ✅ | `ui/Subtitles.tsx`, `core/net.ts` | "Also share with viewers" (with `subtitles.share`) uploads it gzip'd, 1 MB at most. e2e; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-17.7 | Stop sharing (unshare) | C-17.7 | 🟨 | `ui/Subtitles.tsx` | "Stop sharing" for the chosen shared file (yours, or with `subtitles.share`; the theatre checks the rank); anyone showing it goes back to Off. Not in the browser test |
+| WEB-17.8 | Download shared subtitles | C-17.8 | ✅ | `ui/ScreenView.tsx`, `core/net.ts` | Downloaded once when chosen, gunzipped, parsed by its format. e2e (the viewer sees the host's shared file); checked by code review and tests on 2026-12-01, not by hand |
+| WEB-17.9 | Viewer's choice per item | C-17.9 | 🟨 | `ui/ScreenView.tsx` (`subChoices`) | Off, a shared file, or your own file, per item, kept while you're in the screen; no embedded tracks (WEB-17.4) |
+| WEB-17.10 | Timing offset per file, ±10 s | C-17.10 | 🟨 | `ui/Subtitles.tsx` | ±10 s in 100 ms steps, per subtitle file, remembered on this device. Not in the browser test |
+| WEB-17.11 | Style | C-17.11 | 🟨 | `ui/Subtitles.tsx` | Size, white or yellow, background box; remembered on this device. Not yet: font, outline, box opacity, position |
+| WEB-17.12 | "{name} shared subtitles" announcement | C-17.12 | ✅ | theatre, `ui/Chat.tsx` | The theatre posts "{name} shared subtitles: {file} (for {item})" and the chat shows system messages; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-17.P1 | Subtitle rendering in the browser | Platform-only (C-17.3) | ✅ | `core/subs.ts`, `ui/Subtitles.tsx` (`SubtitleLayer`) | Kino draws the lines itself over the picture (offset and style for every format; clear of the fullscreen bars). e2e; checked by code review and tests on 2026-12-01, not by hand |
 
 ## WEB-18. Chat, reactions and GIFs
 
@@ -620,3 +620,4 @@ the official YouTube IFrame player with Kino's own controls (WEB-14.5); a Kino-o
 - 2026-12-01: the Windows player layout on the web (WEB-12.12, 🟨) with the same Fluent System Icons (WEB-23.4, 🟨).
 - 2026-12-01: step 6 (playlist parity): Match my files and the reload note ✅; folders, Move down and drag, Open now, link durations (client side) 🟨.
 - 2026-12-01: the sync fix (one timeline, WEB-11.15) and step 7: YouTube plays in the browser (WEB-14.P1, WEB-14.5 to WEB-14.10 ✅).
+- 2026-12-01: step 8 (subtitles): load, share, download, the chat announcement and Kino's own renderer ✅; same-named files, formats (ASS styling dropped), Stop sharing, choice, offset and style 🟨; embedded tracks ⬜.

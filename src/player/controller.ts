@@ -4,6 +4,7 @@ import { diag } from "../core/diag";
 import { autoMap, compare, isMediaFile, type LocalFile, type MatchKind, naturalCompare, probeDuration, youTubeId } from "../core/media";
 import { type Item, Permissions } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
+import { matchesVideo, subFormatOf } from "../core/subs";
 import { DEFAULT_SETTINGS, YOUTUBE_SETTINGS } from "../core/sync";
 import type { PlaybackSwitch } from "./switch";
 
@@ -58,6 +59,8 @@ export async function probeLink(url: string, fetchImpl: typeof fetch = fetch, ti
 
 export class MediaController {
   private candidates: LocalFile[] = [];
+  /** Subtitle files offered with videos (a folder, a drop): one named after an item's file is shown for it (C-17.2). */
+  private subtitleFiles: File[] = [];
   private manual = new Map<string, LocalFile>();
   mapping = new Map<string, LocalFile>();
   private loadedSource: string | null = null;
@@ -307,6 +310,14 @@ export class MediaController {
    */
   async offerFiles(files: File[], addToPlaylist: boolean, openNow = false): Promise<void> {
     const media = files.filter((f) => isMediaFile(f.name) || f.type.startsWith("video/") || f.type.startsWith("audio/"));
+    const subtitles = files.filter((f) => subFormatOf(f.name));
+    if (subtitles.length) {
+      this.subtitleFiles = [...this.subtitleFiles.filter((x) => !subtitles.some((y) => y.name === x.name)), ...subtitles];
+      if (media.length === 0) {
+        this.onChange();
+        return;
+      }
+    }
     if (media.length === 0) {
       this.error = "Those aren't video or audio files.";
       this.onChange();
@@ -342,6 +353,12 @@ export class MediaController {
           s.addToPlaylist(fresh.slice(i, i + 100).map((f) => ({ kind: "local", name: f.name, duration: f.duration })));
     }
     this.remap();
+  }
+
+  /** A subtitle file named after the file mapped to this item, if one was offered with it (C-17.2). */
+  subtitleFor(item: Item): File | null {
+    const f = this.mapping.get(item.id);
+    return f ? (this.subtitleFiles.find((x) => matchesVideo(x.name, f.name)) ?? null) : null;
   }
 
   /** The playlist item a file is mapped to, if any. */

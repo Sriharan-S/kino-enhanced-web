@@ -17,6 +17,8 @@ import { bindMediaSession } from "./mediaSession";
 import { MAX_FLOATING_REACTIONS, REACTION_MS } from "../core/chat";
 import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
 import { StatusReporter } from "../core/sync";
+import { parseSubtitles, type Cue, type SubFormat } from "../core/subs";
+import { loadSubOffset, loadSubStyle, saveSubOffset, saveSubStyle, type SubChoice, SubtitleLayer, SubtitlesPanel } from "./Subtitles";
 
 interface Props {
   session: ScreenSession;
@@ -52,6 +54,12 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
+  // Subtitles (C-17): a choice per item, shared files' lines once downloaded, the look and offsets (this device only).
+  const [subChoices, setSubChoices] = useState<Record<string, SubChoice>>({});
+  const [sharedCues, setSharedCues] = useState<Record<string, Cue[]>>({});
+  const [subsOpen, setSubsOpen] = useState(false);
+  const [subLook, setSubLook] = useState(loadSubStyle);
+  const [subOffsetTick, setSubOffsetTick] = useState(0);
   const idleRef = useRef(false);
   idleRef.current = idle;
   const wokeByTap = useRef(false);
@@ -125,6 +133,19 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const canSkip = s.can(Permissions.PlaybackSkip);
   const item = s.currentItem;
   const connected = s.viewers.filter((v) => v.connected !== false).length;
+  const rawChoice: SubChoice = (item && subChoices[item.id]) || { kind: "off" };
+  // A shared file that was unshared falls back to Off (C-17.7).
+  const subChoice: SubChoice = rawChoice.kind === "shared" && !s.subs.some((x) => x.id === rawChoice.id) ? { kind: "off" } : rawChoice;
+  const subName =
+    subChoice.kind === "own"
+      ? subChoice.name
+      : subChoice.kind === "shared"
+        ? (s.subs.find((x) => x.id === subChoice.id)?.name ?? null)
+        : null;
+  const subCues = subChoice.kind === "own" ? subChoice.cues : subChoice.kind === "shared" ? (sharedCues[subChoice.id] ?? null) : null;
+  void subOffsetTick; // re-read the offset after a change
+  const subOffset = subName ? loadSubOffset(subName) : 0;
+  const chooseSub = (c: SubChoice) => item && setSubChoices((all) => ({ ...all, [item.id]: c }));
   // Chat and playlist from the bottom bar: the side panel isn't in fullscreen, so leave it first.
   const showTab = (t: "viewers" | "playlist" | "chat") => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -197,6 +218,28 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     [playback, togglePlay],
   );
   useEffect(() => () => void (clickTimer.current && clearTimeout(clickTimer.current)), []);
+
+  // A shared subtitle file is downloaded once it's chosen (C-17.8).
+  const sharedId = subChoice.kind === "shared" ? subChoice.id : null;
+  useEffect(() => {
+    if (!sharedId || sharedCues[sharedId]) return;
+    const meta = s.subs.find((x) => x.id === sharedId);
+    if (!meta) return;
+    let gone = false;
+    void s
+      .downloadSubtitle(meta)
+      .then((bytes) => {
+        if (gone) return;
+        const format = (["srt", "vtt", "ass"].includes(meta.format) ? meta.format : "srt") as SubFormat;
+        setSharedCues((all) => ({ ...all, [sharedId]: parseSubtitles(new TextDecoder().decode(bytes), format) }));
+      })
+      .catch((e: Error) => toast(`Couldn't load the subtitles: ${e.message}`));
+    return () => {
+      gone = true;
+    };
+  }, [sharedId, sharedCues, s, toast]);
+  // A subtitle file named after this item's file, offered with it, is listed as a choice, not turned on (C-17.2).
+  const nearbySub = item && item.kind === "local" ? controller.subtitleFor(item) : null;
 
   // Fullscreen controls (C-12.13): the bars lie over the picture and fade after 3 s without input while playing, and
   // the pointer hides with them. They stay while the pointer is on them, while the offset pop-up is open, and while
@@ -326,7 +369,8 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     input.webkitdirectory = true;
     input.onchange = () => {
       const all = [...(input.files ?? [])].map((f) => ({ name: f.name, path: f.webkitRelativePath || f.name, file: f }));
-      then(topLevelMedia(all).map((x) => x.file));
+      const subs = all.filter((x) => x.path.split("/").filter(Boolean).length <= 2 && /\.(srt|vtt|ass|ssa)$/i.test(x.name));
+      then([...topLevelMedia(all).map((x) => x.file), ...subs.map((x) => x.file)]);
     };
     input.click();
   };
@@ -495,6 +539,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
               <h3>Drop to {controller.currentNeedsFile ? "use as your copy" : canAdd ? "add to the playlist" : "match files"}</h3>
             </div>
           )}
+          {item && item.kind !== "youtube" && <SubtitleLayer cues={subCues} playback={playback} offset={subOffset} look={subLook} />}
           <div className="reactions-layer" aria-hidden="true">
             {floating.map((r) => (
               <div key={r.id} className="float-reaction" style={{ left: `${r.left}%` }}>
@@ -512,9 +557,32 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           </div>
         </div>
 
+        {subsOpen && item && item.kind !== "youtube" && (
+          <SubtitlesPanel
+            session={s}
+            itemId={item.id}
+            choice={subChoice}
+            onChoose={chooseSub}
+            nearby={nearbySub}
+            look={subLook}
+            onLook={(l) => {
+              setSubLook(l);
+              saveSubStyle(l);
+            }}
+            offset={subOffset}
+            onOffset={(v) => {
+              if (!subName) return;
+              saveSubOffset(subName, Math.round(v * 10) / 10);
+              setSubOffsetTick((n) => n + 1);
+            }}
+            onClose={() => setSubsOpen(false)}
+          />
+        )}
         <Controls
           session={s}
           playback={playback}
+          subtitles={item && item.kind !== "youtube" ? subChoice.kind !== "off" : null}
+          onSubtitles={() => setSubsOpen((o) => !o)}
           canToggle={canToggle && !!item}
           canSeek={canSeek && !!item}
           canSkip={canSkip}
@@ -593,6 +661,9 @@ function Controls(props: {
   canSeek: boolean;
   canSkip: boolean;
   unread: number;
+  /** null: no subtitles for this item (nothing loaded, or YouTube); true: some are showing. */
+  subtitles: boolean | null;
+  onSubtitles: () => void;
   onToggle: () => void;
   onSeekBy: (seconds: number) => void;
   onFullscreen: () => void;
@@ -747,7 +818,13 @@ function Controls(props: {
         >
           <Icon name="audioTrack" />
         </button>
-        <button className="btn icon ghost" disabled title="Subtitles: coming to the web app" aria-label="Subtitles">
+        <button
+          className={`btn icon ghost${props.subtitles ? " on" : ""}`}
+          disabled={props.subtitles === null}
+          onClick={props.onSubtitles}
+          title={props.subtitles === null ? "Subtitles: not for this item" : "Subtitles: source, timing, look"}
+          aria-label="Subtitles"
+        >
           <Icon name="subtitles" />
         </button>
         <button
