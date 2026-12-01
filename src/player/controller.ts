@@ -36,6 +36,7 @@ export async function probeLink(url: string, fetchImpl: typeof fetch = fetch, ti
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetchImpl(url, { method: "HEAD", mode: "cors", signal: ctl.signal, referrerPolicy: "no-referrer" });
+    if (res.status === 405 || res.status === 501) return null; // the server doesn't do HEAD: that says nothing
     if (res.status >= 400) {
       const what =
         res.status === 404 || res.status === 410

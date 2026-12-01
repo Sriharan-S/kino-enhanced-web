@@ -257,6 +257,12 @@ try {
   );
   check(!logText.includes("my copy.webm"), "diagnostics don't contain local file names");
   await viewer.locator(".dialog").getByRole("button", { name: "Done" }).click();
+  // The host added the clip, so its commands carried the name; the log mustn't.
+  await host.getByRole("button", { name: "Settings" }).click();
+  const [hostDl] = await Promise.all([host.waitForEvent("download"), host.getByRole("button", { name: "Download diagnostics" }).click()]);
+  const hostLog = readFileSync(await hostDl.path(), "utf8");
+  check(/send\s+load/.test(hostLog) && !hostLog.includes("Test Clip"), "the host's diagnostics don't contain the file it added");
+  await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
 
   // Media keys go through the screen: the OS media overlay shows the current item (C-12.10).
   const title = await host.evaluate(() => navigator.mediaSession?.metadata?.title ?? null);

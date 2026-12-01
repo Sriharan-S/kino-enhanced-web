@@ -484,7 +484,7 @@ export class ScreenSession {
   }
 
   private send(type: string, data: unknown = {}) {
-    if (type !== "ping" && type !== "chat.send" && type !== "chat.gif") diag.add("send", `${type} ${short(data, 200)}`);
+    if (type !== "ping" && type !== "chat.send" && type !== "chat.gif") diag.add("send", `${type} ${short(withoutNames(data), 200)}`);
     this.conn?.send(type, data);
   }
 
@@ -581,4 +581,13 @@ export class ScreenSession {
     // Let `leave` go out before closing.
     if (c) setTimeout(() => c.close(), 50);
   }
+}
+
+/** A command for the diagnostics log: item and file names (which may be local file names) become "…" (C-19.8). */
+export function withoutNames(data: unknown): unknown {
+  if (Array.isArray(data)) return data.map(withoutNames);
+  if (data === null || typeof data !== "object") return data;
+  return Object.fromEntries(
+    Object.entries(data as Record<string, unknown>).map(([k, v]) => [k, k === "name" || k === "fileName" ? "…" : withoutNames(v)]),
+  );
 }

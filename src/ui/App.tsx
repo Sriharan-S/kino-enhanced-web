@@ -52,6 +52,18 @@ export function App() {
   const playback = useMemo(() => new Html5Playback(video), [video]);
   const handledHash = useRef(false);
 
+  // The address bar names the current screen, also after a new code (C-6.10), so a reload rejoins it.
+  useEffect(() => {
+    if (!session) return;
+    const { s, theatre } = session;
+    const sync = () => {
+      const hash = `#${theatre.id}/${s.code}`;
+      if (s.code && location.hash !== hash) history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
+    };
+    sync();
+    return s.changed.on(sync);
+  }, [session]);
+
   useEffect(() => {
     void (async () => {
       const [{ theatres }, id] = await Promise.all([loadTheatres(), DeviceIdentity.loadOrCreate(profile)]);
@@ -71,7 +83,6 @@ export function App() {
   const enter = useCallback((s: ScreenSession, theatre: TheatreEntry) => {
     setSession({ s, theatre });
     setMessage(null);
-    history.replaceState(null, "", `${location.pathname}${location.search}#${theatre.id}/${s.code}`);
   }, []);
 
   const joinResolved = useCallback(
@@ -203,13 +214,7 @@ export function App() {
   return (
     <>
       {session ? (
-        <ScreenView
-          key={session.s.code + session.theatre.id}
-          session={session.s}
-          theatre={session.theatre}
-          playback={playback}
-          onLeave={leave}
-        />
+        <ScreenView key={sessionKey(session.s)} session={session.s} theatre={session.theatre} playback={playback} onLeave={leave} />
       ) : (
         <Lobby
           network={network}
@@ -220,7 +225,7 @@ export function App() {
             // A pasted invite link joins that screen on that theatre; a typed code ignores spaces and dashes (C-6.2).
             const invite = parseInvite(text);
             if (invite) void joinCode(invite.code, invite.theatreId);
-            else void joinCode(text.replace(/[s-]/g, ""));
+            else void joinCode(text); // spaces and dashes are dropped by normaliseCode
           }}
           onCreate={create}
           message={message}
@@ -328,4 +333,13 @@ function PasswordDialog({
       </form>
     </Dialog>
   );
+}
+
+/** A stable React key per session: the code can change ("New code") without the player being remounted. */
+const sessionKeys = new WeakMap<ScreenSession, number>();
+let nextSessionKey = 0;
+function sessionKey(s: ScreenSession): number {
+  let k = sessionKeys.get(s);
+  if (k === undefined) sessionKeys.set(s, (k = ++nextSessionKey));
+  return k;
 }

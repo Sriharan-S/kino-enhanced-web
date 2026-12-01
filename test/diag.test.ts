@@ -1,6 +1,7 @@
 // Diagnostics log and link error messages.
 import { describe, expect, it } from "vitest";
 import { DIAG_MAX, diag, short } from "../src/core/diag";
+import { withoutNames } from "../src/core/session";
 import { fileProblem, linkProblem, probeLink } from "../src/player/controller";
 
 describe("diagnostics log", () => {
@@ -22,6 +23,12 @@ describe("diagnostics log", () => {
 });
 
 describe("why a link didn't play", () => {
+  it("says nothing when the server doesn't do HEAD (405, 501)", async () => {
+    const answer = (status: number) => (async () => new Response(null, { status })) as unknown as typeof fetch;
+    expect(await probeLink("https://x.test/a.mp4", answer(405))).toBeNull();
+    expect(await probeLink("https://x.test/a.mp4", answer(501))).toBeNull();
+  });
+
   const answer = (status: number, type = "video/mp4") =>
     (async () => new Response(null, { status, headers: { "content-type": type } })) as unknown as typeof fetch;
 
@@ -48,5 +55,18 @@ describe("why a link didn't play", () => {
     expect(linkProblem(4)).toMatch(/server may refuse it/);
     expect(linkProblem(2)).toMatch(/network error/);
     expect(fileProblem(4)).toMatch(/format or codec not supported/);
+  });
+});
+
+describe("diagnostics hold no file names (C-19.8)", () => {
+  it("replaces names in sent commands, however deep", () => {
+    expect(withoutNames({ item: { kind: "local", name: "My holiday.mkv", duration: 12 } })).toEqual({
+      item: { kind: "local", name: "…", duration: 12 },
+    });
+    expect(withoutNames({ items: [{ name: "a.mkv" }, { name: "b.mkv", url: null }] })).toEqual({
+      items: [{ name: "…" }, { name: "…", url: null }],
+    });
+    expect(withoutNames({ to: 12.5 })).toEqual({ to: 12.5 });
+    expect(withoutNames(null)).toBeNull();
   });
 });

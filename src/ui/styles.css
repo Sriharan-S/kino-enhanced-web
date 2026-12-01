@@ -404,6 +404,10 @@ label.check {
   align-items: center;
   z-index: 5;
 }
+.banner.bottom {
+  top: auto;
+  bottom: 12px;
+}
 .toast-stack {
   position: absolute;
   right: 12px;
@@ -455,6 +459,18 @@ label.check {
 .stage.idle:fullscreen .controls {
   opacity: 0;
   pointer-events: none;
+}
+/* While the bars show, notices, the ready prompt and toasts move clear of them. */
+.stage:fullscreen .video-box .banner,
+.stage:fullscreen .video-box .toast-stack {
+  transition: translate 200ms ease;
+}
+.stage:fullscreen:not(.idle) .video-box .banner:not(.bottom) {
+  translate: 0 56px;
+}
+.stage:fullscreen:not(.idle) .video-box .banner.bottom,
+.stage:fullscreen:not(.idle) .video-box .toast-stack {
+  translate: 0 -96px;
 }
 .stage.idle:fullscreen,
 .stage.idle:fullscreen * {

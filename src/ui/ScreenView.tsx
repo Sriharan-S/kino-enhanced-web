@@ -50,6 +50,9 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
+  const idleRef = useRef(false);
+  idleRef.current = idle;
+  const wokeByTap = useRef(false);
 
   useSubscribe(s.changed);
 
@@ -109,6 +112,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const canToggle = s.can(Permissions.PlaybackToggle);
   const canSeek = s.can(Permissions.PlaybackSeek);
   const canAdd = s.can(Permissions.PlaylistAdd);
+  const canAddLink = s.can(Permissions.PlaylistAddExternal);
   const canSkip = s.can(Permissions.PlaybackSkip);
   const item = s.currentItem;
 
@@ -122,8 +126,10 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     [s],
   );
 
-  // Repeated presses add up even before the theatre's new anchor arrives.
-  const pendingSeek = useRef<{ target: number; seq: number; at: number } | null>(null);
+  // Repeated presses add up even before the theatre's new anchors arrive: for 2 s after a press, the next one builds
+  // on its target. (Checking the anchor's seq instead lost a press whenever the first seek's anchor arrived between
+  // two later presses.)
+  const pendingSeek = useRef<{ target: number; at: number } | null>(null);
   const seekBy = useCallback(
     (delta: number) => {
       const a = s.engine.anchor;
@@ -131,12 +137,10 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
       const now = performance.now();
       const p = pendingSeek.current;
       const base =
-        p && p.seq === a.seq && now - p.at < 2000
-          ? p.target + (a.state === "playing" ? (now - p.at) / 1000 : 0)
-          : expectedAt(a, s.clock.theatreNowMs);
+        p && now - p.at < 2000 ? p.target + (a.state === "playing" ? (now - p.at) / 1000 : 0) : expectedAt(a, s.clock.theatreNowMs);
       const target = Math.max(0, base + delta);
       diag.add("ui", `seek by ${delta} s → ${target.toFixed(2)}`);
-      pendingSeek.current = { target, seq: a.seq, at: now };
+      pendingSeek.current = { target, at: now };
       s.seek(target);
     },
     [s],
@@ -153,6 +157,10 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const onVideoClick = useCallback(
     (e: React.MouseEvent) => {
       if (e.target !== playback.video) return;
+      if (wokeByTap.current) {
+        wokeByTap.current = false;
+        return;
+      }
       if (clickTimer.current) clearTimeout(clickTimer.current);
       if (e.detail > 1) {
         clickTimer.current = null;
@@ -196,8 +204,17 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   }, [wake]);
   const onStagePointer = (e: React.PointerEvent) => {
     pointerOnBars.current = e.target instanceof Element && !!e.target.closest(".topbar, .controls");
+    if (e.type === "pointerdown") wokeByTap.current = idleRef.current; // that tap only brings the bars back
     wake();
   };
+  // Paused by anyone (or the item ended): the bars come back and stay (C-12.13).
+  useEffect(
+    () =>
+      s.ticked.on(() => {
+        if (idleRef.current && s.engine.anchor?.state !== "playing") wake();
+      }),
+    [s, wake],
+  );
 
   // Keyboard shortcuts (C-12.7, core/shortcuts.ts): whatever has focus, except text entry. A focused button keeps
   // Space and Enter (so the play button isn't pressed twice); a focused list or other slider keeps its arrows.
@@ -205,6 +222,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector(".dialog")) return; // a dialog is open: its keys are its own
       const target = e.target instanceof Element ? e.target : null;
       const focus = focusKind(target, stageRef.current?.querySelector(".controls .seek") ?? null);
       if (focus !== "text") wake(); // any key brings the fullscreen controls back
@@ -246,6 +264,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
         case "restart":
           if (s.can(Permissions.PlaybackSeek) && s.engine.anchor) {
             diag.add("ui", "restart (key home)");
+            pendingSeek.current = { target: 0, at: performance.now() }; // the next arrow builds on the restart
             s.seek(0);
           }
           break;
@@ -334,7 +353,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           </button>
         </div>
 
-        <div className="video-box" ref={boxRef} onDoubleClick={fullscreen} onClick={onVideoClick}>
+        <div className="video-box" ref={boxRef} onDoubleClick={(e) => e.target === playback.video && fullscreen()} onClick={onVideoClick}>
           {hold && hold.length > 0 && (
             <div className="banner">
               <span>⏸ Waiting for {hold.join(", ")}</span>
@@ -350,22 +369,26 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           {!item ? (
             <div className="overlay">
               <div className="box">
-                {canAdd ? (
+                {canAdd || canAddLink ? (
                   <>
                     <h3>Pick something to watch</h3>
                     <p className="muted">
                       Open a video file from this device (or drop it here), or paste a link. Everyone plays their own copy.
                     </p>
                     <div className="row" style={{ justifyContent: "center" }}>
-                      <button
-                        className="btn primary"
-                        onClick={() => pickFiles(true, (f) => void controller.offerFiles(f, true, f.length === 1))}
-                      >
-                        Open files…
-                      </button>
-                      <button className="btn" onClick={() => setLinkOpen(true)}>
-                        Add a link…
-                      </button>
+                      {canAdd && (
+                        <button
+                          className="btn primary"
+                          onClick={() => pickFiles(true, (f) => void controller.offerFiles(f, true, f.length === 1))}
+                        >
+                          Open files…
+                        </button>
+                      )}
+                      {canAddLink && (
+                        <button className="btn" onClick={() => setLinkOpen(true)}>
+                          Add a link…
+                        </button>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -411,13 +434,9 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
             </div>
           ) : null}
 
-          {controller.notice && (
-            <div className="banner" style={{ top: "auto", bottom: 12 }}>
-              {controller.notice}
-            </div>
-          )}
+          {controller.notice && <div className="banner bottom">{controller.notice}</div>}
           {s.fileMismatch && !controller.error && (
-            <div className="banner" style={{ top: "auto", bottom: 12, borderColor: "var(--warn)" }}>
+            <div className="banner bottom" style={{ borderColor: "var(--warn)" }}>
               ⚠ Your file's length differs from the host's; it may not line up.
             </div>
           )}
@@ -703,6 +722,7 @@ function Playlist({
   onPickFor: (item: Item) => void;
 }) {
   const canAdd = s.can(Permissions.PlaylistAdd);
+  const canAddLink = s.can(Permissions.PlaylistAddExternal);
   const canRemove = s.can(Permissions.PlaylistRemove);
   const canPlay = s.can(Permissions.PlaybackSkip);
   const canReorder = s.can(Permissions.PlaylistReorder);
@@ -712,7 +732,7 @@ function Playlist({
         <button className="btn small" disabled={!canAdd} onClick={onAddFiles}>
           ＋ Files
         </button>
-        <button className="btn small" disabled={!canAdd} onClick={onAddLink}>
+        <button className="btn small" disabled={!canAddLink} onClick={onAddLink}>
           ＋ Link
         </button>
         <span className="spacer" />

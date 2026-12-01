@@ -227,3 +227,13 @@ describe("unified lobby", () => {
     expect(names({ theatreId: "aurora" })).toEqual(["Movie night", "Full house"]);
   });
 });
+
+describe("typed screen codes (C-6.2)", () => {
+  it("ignore spaces and dashes, keep every letter, and fix look-alikes", async () => {
+    const { normaliseCode } = await import("../src/core/media");
+    expect(normaliseCode(" 7k3 qxm ")).toBe("7K3QXM");
+    expect(normaliseCode("7K3-QXM")).toBe("7K3QXM");
+    expect(normaliseCode("s7k3qx")).toBe("S7K3QX");
+    expect(normaliseCode("1OIL23")).toBe("101123");
+  });
+});

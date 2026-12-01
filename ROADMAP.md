@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 132 · 🟨 54 · ⬜ 106 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 166 · 🟨 20 · ⬜ 106 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -205,8 +205,8 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-5.11.5 | Show devices | C-5.11.5 | ✅ | `ui/Settings.tsx` | Unit |
 | WEB-5.11.6 | Auto-advance | C-5.11.6 | ✅ | `ui/ScreenView.tsx:538-547` | Checkbox in the Playlist tab; UI: manual |
 | WEB-5.11.7 | Buffering policy | C-5.11.7 | ✅ | `ui/Settings.tsx` | Keep playing or Wait for everyone. Unit |
-| WEB-5.13 | Close the screen | C-5.13 | 🟨 | `ui/Settings.tsx` | See WEB-5.13.1 and WEB-5.13.2; by-hand check pending |
-| WEB-5.13.1 | Host closes, with confirmation | C-5.13.1 | 🟨 | `ui/Settings.tsx` | "Close screen…" for the host only (not the acting host); asks "Close the screen for everyone?". browser test; by-hand check pending |
+| WEB-5.13 | Close the screen | C-5.13 | ✅ | `ui/Settings.tsx` | See WEB-5.13.1 and WEB-5.13.2; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-5.13.1 | Host closes, with confirmation | C-5.13.1 | ✅ | `ui/Settings.tsx` | "Close screen…" for the host only (not the acting host); asks "Close the screen for everyone?". browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-5.13.2 | Everyone else returns to the lobby with the reason | C-5.13.2 | ✅ | `ui/App.tsx`, `core/session.ts` (`finalMessage`) | Live test; shows the theatre's own reason ("The host closed the screen."); browser test |
 | WEB-5.P1 | Back/forward cache: a restored page rejoins or shows the lobby | Platform-only | ⬜ | `ui/App.tsx:188-193` | `pagehide` disposes the session; `pageshow` with `persisted` isn't handled |
 
@@ -214,13 +214,13 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-6.2 | Code entry: normalised, and accepts a pasted link | C-6.2 | 🟨 | `ui/Lobby.tsx`, `ui/App.tsx` | Spaces and dashes ignored; a pasted invite link joins that screen on that theatre. browser test; by-hand check pending |
+| WEB-6.2 | Code entry: normalised, and accepts a pasted link | C-6.2 | ✅ | `ui/Lobby.tsx`, `ui/App.tsx` | Spaces and dashes ignored; a pasted invite link joins that screen on that theatre. browser test; checked by code review and tests on 2026-12-01, not by hand; fixed in the review: spaces were kept and the letter s dropped |
 | WEB-6.3 | Invite link formats | C-6.3 | ✅ | `core/media.ts:113-125` | unit (`invite links`) |
 | WEB-6.5 | Join by code across every theatre | C-6.5 | ✅ | `core/net.ts:263-284`, `ui/App.tsx:106-141` | Parallel, first match wins, counts unreachable theatres; the parallel search has no test |
 | WEB-6.6 | Private join: password prompt in place | C-6.6 | ✅ | `ui/App.tsx:77-104,284-325` | live |
 | WEB-6.8 | Members rejoin without the password | C-6.8 | ✅ | `ui/App.tsx:16-31` | live; `kino.member` remembers joined screens so the password isn't asked again |
-| WEB-6.9 | Invite panel: code and links with copy | C-6.9 | 🟨 | `ui/ScreenView.tsx` (`InviteDialog`) | Code with Copy code; invite link (app or browser) and browser-only link with Copy; sharing sentence. browser test; by-hand check pending |
-| WEB-6.10 | Regenerate the code | C-6.10 | 🟨 | `ui/ScreenView.tsx` (`InviteDialog`) | Asks "Make a new code? The old code and links stop working." browser test: the new code reaches every client and the old one stops resolving; by-hand check pending |
+| WEB-6.9 | Invite panel: code and links with copy | C-6.9 | ✅ | `ui/ScreenView.tsx` (`InviteDialog`) | Code with Copy code; invite link (app or browser) and browser-only link with Copy; sharing sentence. browser test; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-6.10 | Regenerate the code | C-6.10 | ✅ | `ui/ScreenView.tsx` (`InviteDialog`) | Asks "Make a new code? The old code and links stop working." browser test: the new code reaches every client and the old one stops resolving; checked by code review and tests on 2026-12-01, not by hand; fixed in the review: the address bar follows the new code |
 | WEB-6.11 | `screen.invite` controls who sees the code | C-6.11 | ⬜ |  | Spec and code disagree (Appendix B 8) · decide first |
 | WEB-6.12 | Opening invite links on each platform | C-6.12 | ✅ | `ui/App.tsx:171-186` | `#<theatre>/<code>` on load and on `hashchange`; UI: manual |
 
@@ -228,29 +228,29 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-7.1 | Appoint and remove co-hosts | C-7.1 | 🟨 | `ui/Viewers.tsx`, `core/rbac.ts` | Host-only menu actions; the full ordered list is sent, away co-hosts kept. Unit and browser test; by-hand check pending |
-| WEB-7.2 | Co-host priority order | C-7.2 | 🟨 | `ui/Viewers.tsx` | Move up / Move down. Unit; by-hand check pending |
-| WEB-7.3 | Away co-hosts listed | C-7.3 | 🟨 | `ui/Viewers.tsx` | "Away: name (co-host #n)" from `cohosts`, with remove and reorder; by-hand check pending |
-| WEB-7.4 | Acting host takes over the timeline | C-7.4 | 🟨 | `core/session.ts` (`setViewers`) | "acting host" badge; the engine becomes the timeline authority. Live test `a co-host stands in while the host is away and hands back`; by-hand check pending |
-| WEB-7.5 | Acting host limits | C-7.5 | 🟨 | `core/rbac.ts` (`viewerActions`) | The acting host isn't offered co-host changes, ownership, closing, or actions on co-hosts. Unit; by-hand check pending |
-| WEB-7.8 | Transfer ownership | C-7.8 | 🟨 | `ui/Viewers.tsx` | "Make host…" with confirmation. browser test hands over and back; by-hand check pending |
+| WEB-7.1 | Appoint and remove co-hosts | C-7.1 | ✅ | `ui/Viewers.tsx`, `core/rbac.ts` | Host-only menu actions; the full ordered list is sent, away co-hosts kept. Unit and browser test; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-7.2 | Co-host priority order | C-7.2 | ✅ | `ui/Viewers.tsx` | Move up / Move down. Unit; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-7.3 | Away co-hosts listed | C-7.3 | ✅ | `ui/Viewers.tsx` | "Away: name (co-host #n)" from `cohosts`, with remove and reorder; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-7.4 | Acting host takes over the timeline | C-7.4 | ✅ | `core/session.ts` (`setViewers`) | "acting host" badge; the engine becomes the timeline authority. Live test `a co-host stands in while the host is away and hands back`; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-7.5 | Acting host limits | C-7.5 | ✅ | `core/rbac.ts` (`viewerActions`) | The acting host isn't offered co-host changes, ownership, closing, or actions on co-hosts. Unit; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-7.8 | Transfer ownership | C-7.8 | ✅ | `ui/Viewers.tsx` | "Make host…" with confirmation. browser test hands over and back; checked by code review and tests on 2026-12-01, not by hand |
 
 ## WEB-8. Roles and permissions
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-8.1 | Permission catalogue (19 permissions) | C-8.1 | ✅ | `core/protocol.ts:226-246` | Constants match the theatre |
-| WEB-8.2 | Role model and limits | C-8.2 | 🟨 | `ui/Roles.tsx` | Name 1–32, colour presets or none, rank 1 to your rank − 1; "New role" disabled at 20; by-hand check pending |
+| WEB-8.2 | Role model and limits | C-8.2 | ✅ | `ui/Roles.tsx` | Name 1–32, colour presets or none, rank 1 to your rank − 1; "New role" disabled at 20; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-8.4 | Resolution order; effective permissions from the theatre | C-8.4 | ✅ | `core/protocol.ts:50` | Uses `ViewerInfo.permissions` only |
-| WEB-8.5 | Roles page | C-8.5 | 🟨 | `ui/Roles.tsx` | Roles page from the Viewers tab; anyone can open it; theatre rejections shown on the page; by-hand check pending |
-| WEB-8.5.1 | List roles by rank, with colour | C-8.5.1 | 🟨 | `ui/Roles.tsx` | By rank with colour dot; locked roles marked; by-hand check pending |
-| WEB-8.5.2 | Create a role | C-8.5.2 | 🟨 | `ui/Roles.tsx` | Default rank just above your highest manageable role; only permissions you hold. browser test; by-hand check pending |
-| WEB-8.5.3 | Edit a role | C-8.5.3 | 🟨 | `ui/Roles.tsx`, `core/rbac.ts` (`roleAccess`) | Only roles below you. Unit; by-hand check pending |
-| WEB-8.5.4 | Delete a role | C-8.5.4 | 🟨 | `ui/Roles.tsx` | Custom roles below you, with confirmation. Unit; by-hand check pending |
-| WEB-8.5.5 | Built-in roles: Viewer permissions only; Co-host read-only | C-8.5.5 | 🟨 | `ui/Roles.tsx` | Viewer: permissions only. Co-host: read-only. Unit; by-hand check pending |
-| WEB-8.6 | Assign roles to viewers | C-8.6 | 🟨 | `ui/Viewers.tsx` | Role toggles in the viewer menu. Unit and browser test; by-hand check pending |
-| WEB-8.7 | Per-viewer overrides: Inherit, Allow, Deny | C-8.7 | 🟨 | `ui/Roles.tsx` (`OverridesDialog`) | Inherit (allowed / not allowed), Allow (disabled without it), Deny. browser test; by-hand check pending |
-| WEB-8.9 | Permission-aware UI | C-8.9 | 🟨 | `ui/*` | Everything with UI now follows the effective permissions; by-hand check pending |
+| WEB-8.5 | Roles page | C-8.5 | 🟨 | `ui/Roles.tsx` | Roles page from the Viewers tab; anyone can open it; theatre rejections shown on the page; fixed in the review: a refused create or edit now shows on the roles page (it closed first); not covered by a test |
+| WEB-8.5.1 | List roles by rank, with colour | C-8.5.1 | ✅ | `ui/Roles.tsx` | By rank with colour dot; locked roles marked; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-8.5.2 | Create a role | C-8.5.2 | ✅ | `ui/Roles.tsx` | Default rank just above your highest manageable role; only permissions you hold. browser test; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-8.5.3 | Edit a role | C-8.5.3 | ✅ | `ui/Roles.tsx`, `core/rbac.ts` (`roleAccess`) | Only roles below you. Unit; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-8.5.4 | Delete a role | C-8.5.4 | ✅ | `ui/Roles.tsx` | Custom roles below you, with confirmation. Unit; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-8.5.5 | Built-in roles: Viewer permissions only; Co-host read-only | C-8.5.5 | ✅ | `ui/Roles.tsx` | Viewer: permissions only. Co-host: read-only. Unit; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-8.6 | Assign roles to viewers | C-8.6 | ✅ | `ui/Viewers.tsx` | Role toggles in the viewer menu. Unit and browser test; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-8.7 | Per-viewer overrides: Inherit, Allow, Deny | C-8.7 | ✅ | `ui/Roles.tsx` (`OverridesDialog`) | Inherit (allowed / not allowed), Allow (disabled without it), Deny. browser test; checked by code review and tests on 2026-12-01, not by hand; fixed in the review (theatre): keeping an allow someone else granted no longer refuses the save |
+| WEB-8.9 | Permission-aware UI | C-8.9 | 🟨 | `ui/*` | Everything with UI now follows the effective permissions; fixed in the review: links follow `playlist.add_external`, files `playlist.add` (links needed both); not covered by a test |
 | WEB-8.10 | Roles shown in the viewer list | C-8.10 | ✅ | `ui/Viewers.tsx` | Role chips with a colour dot (C-23.3.1). browser test |
 
 ## WEB-9. Moderation
@@ -258,9 +258,9 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-9.1 | Chat mute and unmute | C-9.1 | ✅ | `ui/Viewers.tsx` | Chat-mute / Unmute chat; icon for everyone. browser test |
-| WEB-9.2 | Kick | C-9.2 | 🟨 | `ui/Viewers.tsx` | browser test: kicked viewer back in the lobby with the reason, then rejoins; by-hand check pending |
-| WEB-9.3 | Ban | C-9.3 | 🟨 | `ui/Viewers.tsx` | Confirmation first. browser test: banned viewer removed and refused on rejoin; by-hand check pending |
-| WEB-9.4 | Viewer actions menu, filtered by rank and permission | C-9.4 | 🟨 | `ui/Viewers.tsx`, `core/rbac.ts` | ⋯ menu with only the actions you may take (rank and permission); "No actions available"; never for yourself. Unit and browser test; by-hand check pending |
+| WEB-9.2 | Kick | C-9.2 | ✅ | `ui/Viewers.tsx` | browser test: kicked viewer back in the lobby with the reason, then rejoins; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-9.3 | Ban | C-9.3 | ✅ | `ui/Viewers.tsx` | Confirmation first. browser test: banned viewer removed and refused on rejoin; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-9.4 | Viewer actions menu, filtered by rank and permission | C-9.4 | ✅ | `ui/Viewers.tsx`, `core/rbac.ts` | ⋯ menu with only the actions you may take (rank and permission); "No actions available"; never for yourself. Unit and browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-9.5 | Being kicked or banned | C-9.5 | ✅ | `ui/App.tsx` | Shows the theatre's reason ("You were removed from the screen." / "You are banned from this screen."); a refused rejoin says "You can't join this screen." browser test |
 
 ## WEB-10. Viewers panel: devices, latency and sync status
@@ -269,10 +269,10 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-10.1 | Viewer rows: name, you, host, acting host, co-host #n | C-10.1 | ✅ | `ui/ScreenView.tsx:469-509` | UI: manual |
 | WEB-10.2 | Device reported in `hello` | C-10.2 | ✅ | `core/session.ts:235` | `windows`, `web` (`linux`, `android` later) |
-| WEB-10.3 | Device icon per viewer | C-10.3 | 🟨 | `ui/Viewers.tsx` (`DeviceIcon`) | Icons with the platform name as tooltip and accessible name. browser test; by-hand check pending |
+| WEB-10.3 | Device icon per viewer | C-10.3 | ✅ | `ui/Viewers.tsx` (`DeviceIcon`) | Icons with the platform name as tooltip and accessible name. browser test; checked by code review and tests on 2026-12-01, not by hand; the icons' look not seen by a person |
 | WEB-10.4 | Show devices off: no devices sent or shown | C-10.4 | ✅ | `ui/ScreenView.tsx:501` | UI: manual |
-| WEB-10.5 | Own latency, updated live | C-10.5 | 🟨 | `ui/Viewers.tsx`, `ui/ScreenView.tsx` | "Your ping" in the Viewers tab and in the player bar, with bands; by-hand check pending |
-| WEB-10.6 | Others' latency with colour bands | C-10.6 | 🟨 | `ui/Viewers.tsx` (`Ping`), `core/rbac.ts` (`latencyBand`) | Green < 100 ms, yellow 100–250, red > 250, "–" when unknown. Unit; by-hand check pending |
+| WEB-10.5 | Own latency, updated live | C-10.5 | ✅ | `ui/Viewers.tsx`, `ui/ScreenView.tsx` | "Your ping" in the Viewers tab and in the player bar, with bands; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-10.6 | Others' latency with colour bands | C-10.6 | ✅ | `ui/Viewers.tsx` (`Ping`), `core/rbac.ts` (`latencyBand`) | Green < 100 ms, yellow 100–250, red > 250, "–" when unknown. Unit; checked by code review and tests on 2026-12-01, not by hand; the colours not seen by a person |
 | WEB-10.7 | RTT reported after every clock sync | C-10.7 | ✅ | `core/session.ts:377-384` | live (after every burst) |
 | WEB-10.8 | Sync status per viewer (six states) | C-10.8 | ✅ | `ui/ScreenView.tsx:17-24,499` | Coloured words; UI: manual |
 | WEB-10.9 | Status reporter: on change only, buffering after 2 s | C-10.9 | ✅ | `core/sync.ts:426-473` | unit (`StatusReporter`) |
@@ -301,12 +301,12 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-11.16 | Late join and reconnect catch-up | C-11.16 | ✅ | `core/sync.ts:337-347` | live, e2e (within 100 ms after play and seek) |
 | WEB-11.17 | Buffering policy "Wait for everyone" | C-11.17 | ✅ | `ui/ScreenView.tsx:197-206` | Banner "Waiting for …" with Resume anyway for `playback.toggle` holders; UI: manual |
 | WEB-11.18 | Playlist transitions | C-11.18 | ✅ | `core/sync.ts:328-335` | unit (`a shorter copy waits at its end without seek loops`) |
-| WEB-11.19 | Ready check | C-11.19 | 🟨 | `ui/Ready.tsx` | See sub-tasks; by-hand check pending |
-| WEB-11.19.1 | Start a ready check | C-11.19.1 | 🟨 | `ui/ScreenView.tsx` | "Ready check" in the top bar with `screen.ready_check`. browser test; by-hand check pending |
+| WEB-11.19 | Ready check | C-11.19 | ✅ | `ui/Ready.tsx` | See sub-tasks; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-11.19.1 | Start a ready check | C-11.19.1 | ✅ | `ui/ScreenView.tsx` | "Ready check" in the top bar with `screen.ready_check`. browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-11.19.2 | Prompt with Ready and Not yet | C-11.19.2 | ✅ | `ui/ScreenView.tsx:207-217` | Banner with Ready and Not yet; UI: manual |
-| WEB-11.19.3 | Live tally | C-11.19.3 | 🟨 | `ui/Ready.tsx` (`readyTally`) | Among connected viewers. Unit and browser test; by-hand check pending |
-| WEB-11.19.4 | 30 s countdown | C-11.19.4 | 🟨 | `ui/Ready.tsx` | From the theatre's deadline. browser test; by-hand check pending |
-| WEB-11.19.5 | Result shown | C-11.19.5 | 🟨 | `ui/Ready.tsx` | For 5 s over the video; also in chat (from the theatre). browser test; by-hand check pending |
+| WEB-11.19.3 | Live tally | C-11.19.3 | ✅ | `ui/Ready.tsx` (`readyTally`) | Among connected viewers. Unit and browser test; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-11.19.4 | 30 s countdown | C-11.19.4 | ✅ | `ui/Ready.tsx` | From the theatre's deadline. browser test; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-11.19.5 | Result shown | C-11.19.5 | ✅ | `ui/Ready.tsx` | For 5 s over the video; also in chat (from the theatre). browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-11.20 | Personal sync offset | C-11.20 | ✅ | `ui/ScreenView.tsx` (`OffsetControl`) | ⏱ in the player bar, −2000 to +2000 ms, local only, remembered. browser test |
 | WEB-11.21 | Sync readout for the viewer | C-11.21 | ✅ | `ui/ScreenView.tsx:413-417,442-467` | Zone, drift and rate in the controls bar; UI: manual |
 | WEB-11.22 | Shared sync test vectors across engines | C-11.22 | ⬜ |  |  |
@@ -323,14 +323,14 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-12.4 | Seek bar with hover preview time | C-12.4 | ⬜ | `ui/ScreenView.tsx:380-398` | A plain range input |
 | WEB-12.5 | Audio track selection | C-12.5 | ⬜ |  | Not built (WEB-12.P4) |
 | WEB-12.6 | Fullscreen | C-12.6 | ✅ | `ui/ScreenView.tsx:106-109` | Button, F, double-click on the video; UI: manual |
-| WEB-12.7 | Keyboard shortcuts | C-12.7 | 🟨 | `core/shortcuts.ts`, `ui/ScreenView.tsx` | Every key of C-12.7 (↑/↓, N/P and Home added), with the Windows app's rules: whatever has focus except text entry; a focused button keeps Space and Enter; a focused list or other slider keeps its arrows; held toggles don't repeat; held seeks step four times a second; ignored with Ctrl, Alt or Meta. Unit (`shortcuts.test.ts`), e2e (Space, ↓/↑, Home); by-hand check pending |
+| WEB-12.7 | Keyboard shortcuts | C-12.7 | ✅ | `core/shortcuts.ts`, `ui/ScreenView.tsx` | Every key of C-12.7 (↑/↓, N/P and Home added), with the Windows app's rules: whatever has focus except text entry; a focused button keeps Space and Enter; a focused list or other slider keeps its arrows; held toggles don't repeat; held seeks step four times a second; ignored with Ctrl, Alt or Meta. Unit (`shortcuts.test.ts`), e2e (Space, ↓/↑, Home); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-12.8 | Touch gestures | C-12.8 | ⬜ |  | Not built |
 | WEB-12.9 | Buffering and end-of-file detection | C-12.9 | ✅ | `player/html5.ts:30-33` | `seeking`, or `readyState < HAVE_FUTURE_DATA` while playing |
 | WEB-12.10 | System media controls go through the screen | C-12.10 | ✅ | `ui/mediaSession.ts` | Media Session: play, pause, stop, next, previous, seek forward/back and seek-to go through the screen with the same permissions; metadata shows the item and screen. Browser test checks the metadata; media keys checked by hand |
 | WEB-12.11 | Keep the display awake while playing | C-12.11 | ⬜ |  | No Wake Lock |
 | WEB-12.12 | Player layout | C-12.12 | ⬜ | `ui/ScreenView.tsx` | Not yet: text and emoji buttons in one row; the Windows layout (§15.4) is next in the order of work |
-| WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); by-hand check pending |
-| WEB-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | 🟨 | `ui/ScreenView.tsx` (`onVideoClick`) | 250 ms wait before a click toggles. e2e (a double-click sends nothing, a click sends play); by-hand check pending |
+| WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); fixed in the review: notices and toasts move clear of the bars; a pause by anyone brings them back; a tap that wakes the bars doesn't also play or pause; not covered by a test |
+| WEB-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | ✅ | `ui/ScreenView.tsx` (`onVideoClick`) | 250 ms wait before a click toggles. e2e (a double-click sends nothing, a click sends play); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-12.P1 | Autoplay policy: "Click to start" when the browser blocks playback | Platform-only | ✅ | `player/html5.ts:41-43`, `ui/ScreenView.tsx:274-280` | UI: manual |
 | WEB-12.P2 | Phone and tablet browsers | Platform-only | ⬜ | `ui/styles.css:535-550` | iOS Safari: `volume` is read-only (hide the slider), only the `<video>` can go fullscreen (`webkitEnterFullscreen`), a tap is needed for sound; Android Chrome; layouts from 320 px |
 | WEB-12.P3 | Picture-in-picture keeps sync (optional) | Platform-only | ⬜ |  | The engine keeps driving the same `<video>`; check controls and the hold state |
@@ -378,7 +378,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-14.8 | End of a YouTube item: wait for everyone, host can skip | C-14.8 | 🟨 | `player/controller.ts` | Until YouTube plays (WEB-14.P1), the client sends `item.ended` at once and tells the viewer, so it never blocks the screen. Live test and browser test cover it. ✅ once `item.ended` is sent at the real end |
 | WEB-14.9 | YouTube titles | C-14.9 | ⬜ | `ui/ScreenView.tsx:683` | Named "YouTube {id}" |
 | WEB-14.10 | YouTube errors explained | C-14.10 | ⬜ |  | Not built |
-| WEB-14.11 | A link that won't play says why | C-14.11 | 🟨 | `player/controller.ts` (`linkProblem`, `probeLink`) | Names a refusal ("The link answered 403…"), a web page given as a video link, or a network error; otherwise says the server may refuse it or the format isn't supported, instead of blaming the format alone. Unit and e2e (a 404 link); by-hand check pending |
+| WEB-14.11 | A link that won't play says why | C-14.11 | ✅ | `player/controller.ts` (`linkProblem`, `probeLink`) | Names a refusal ("The link answered 403…"), a web page given as a video link, or a network error; otherwise says the server may refuse it or the format isn't supported, instead of blaming the format alone. Unit and e2e (a 404 link); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.P1 | YouTube IFrame API in the browser | Platform-only (C-14.5) | ⬜ | `public/_headers`, `player/` | CSP needs `script-src https://www.youtube.com` (today `'self'`), or embed the directory's `/yt` page in a frame and talk to it with `postMessage`; sound needs a tap first |
 
 ## WEB-15. Codecs and formats
@@ -445,7 +445,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-19.5 | `update_required` tells people to update | C-19.5 | ✅ | `ui/common.tsx:53-54` | "Reload the page" |
 | WEB-19.6 | Form errors shown where the form is | C-19.6 | ✅ | `ui/App.tsx:258-325`, `ui/Lobby.tsx:222-314` | Create, join, name and password dialogs; UI: manual |
 | WEB-19.7 | Progress for slow actions | C-19.7 | ✅ | `ui/App.tsx:225-231`, `player/controller.ts:175` | Busy dialog; "Reading n of m: name"; UI: manual |
-| WEB-19.8 | Diagnostics log anyone can save | C-19.8 | 🟨 | `core/diag.ts`, `ui/Settings.tsx` | "Download diagnostics" in Screen settings (viewers too): the last 3000 anchors, commands, clock syncs, sync zones, player actions and video events, as text; nothing uploaded, no file names. Unit and e2e; by-hand check pending |
+| WEB-19.8 | Diagnostics log anyone can save | C-19.8 | ✅ | `core/diag.ts`, `ui/Settings.tsx` | "Download diagnostics" in Screen settings (viewers too): the last 3000 anchors, commands, clock syncs, sync zones, player actions and video events, as text; nothing uploaded, no file names. Unit and e2e; checked by code review and tests on 2026-12-01, not by hand; fixed in the review: the host's log held the names of files it added |
 
 ## WEB-20. Builds, distribution and updates
 
@@ -602,3 +602,12 @@ the official YouTube IFrame player with Kino's own controls (WEB-14.5); a Kino-o
 - 2026-11-25: step 4 (people: viewer menu, mute, kick, ban, roles page, role assignment, overrides, co-hosts, handing over, device icons, ping bands): implemented with unit, live and browser tests; WEB-8.10 and WEB-9.5 ✅, the rest 🟨 until checked by hand.
 - 2026-11-26: checked by hand: screen settings (WEB-5.11, WEB-5.11.1 to WEB-5.11.5, WEB-5.11.7), personal offset (WEB-11.20) and chat mute (WEB-9.1, WEB-18.7) ✅. A mixed-platform sync report is under "Open bug reports". New: WEB-14.11 (a link that won't play says why; the failed links in the hand check answered 403) and WEB-19.8 (diagnostics download), both 🟨. WEB-12.7: a double-click on the picture no longer sends play and pause, and Space on a focused button no longer toggles twice.
 - 2026-12-01: the owner moved the player controls ahead (new step 5). Done now: fullscreen controls fade with the pointer (WEB-12.13) and every keyboard shortcut with the Windows rules (WEB-12.7), both 🟨 until checked by hand. New: WEB-12.12 (layout, ⬜), WEB-12.13, WEB-12.14 (click and double-click, 🟨).
+- 2026-12-01: the owner can't check by hand for now and asked for the pending checks to be verified in code. A review of
+  every pending row against its acceptance criteria passed 34 rows on code and tests (✅, marked "not by hand");
+  it found and fixed: typed codes kept spaces and dropped the letter s (WEB-6.2); refused role saves didn't show on the
+  roles page (WEB-8.5); the link button needed `playlist.add` (WEB-8.9); the host's diagnostics held the names of
+  files it added (WEB-19.8); the address bar kept the old code after a new one (WEB-6.10); shortcuts fired under open
+  dialogs; a double-click on a banner toggled fullscreen; a server without HEAD was called a refusal (WEB-14.11);
+  fullscreen overlays sat under the bars and a pause didn't bring them back (WEB-12.13); and, in the theatre, saving a
+  viewer's overrides was refused when it kept an allow the editor couldn't grant (WEB-8.7). A held seek key lost a
+  press when an anchor arrived between presses (fixed on Windows too).

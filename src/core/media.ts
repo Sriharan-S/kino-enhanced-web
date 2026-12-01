@@ -107,8 +107,8 @@ export interface InviteLink {
   code: string;
 }
 
-/** Same normalisation as the theatre: upper case, and Crockford look-alikes I→1, L→1, O→0. */
-export const normaliseCode = (code: string) => code.trim().toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0");
+/** Same normalisation as the theatre: upper case, and Crockford look-alikes I→1, L→1, O→0; spaces and dashes go (C-6.2). */
+export const normaliseCode = (code: string) => code.replace(/[\s-]/g, "").toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0");
 
 /** Parses kino://join/t/CODE, https://…/join#t/CODE, a web-app link (https://…/#t/CODE) or "t/CODE". */
 export function parseInvite(text: string | null | undefined): InviteLink | null {

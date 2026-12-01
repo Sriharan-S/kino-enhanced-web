@@ -58,7 +58,18 @@ export function RolesDialog({ session: s, onClose }: { session: ScreenSession; o
       setEditing(null); // deleted meanwhile
       return null;
     }
-    return <RoleEditor session={s} role={role} onDone={() => setEditing(null)} />;
+    // After a save the list shows again, and shows the theatre's answer if it refused the change (C-8.5).
+    return (
+      <RoleEditor
+        session={s}
+        role={role}
+        onDone={() => setEditing(null)}
+        onSaved={() => {
+          errs.acted();
+          setEditing(null);
+        }}
+      />
+    );
   }
 
   return (
@@ -135,7 +146,17 @@ export function RolesDialog({ session: s, onClose }: { session: ScreenSession; o
   );
 }
 
-function RoleEditor({ session: s, role, onDone }: { session: ScreenSession; role: Role | undefined; onDone: () => void }) {
+function RoleEditor({
+  session: s,
+  role,
+  onDone,
+  onSaved,
+}: {
+  session: ScreenSession;
+  role: Role | undefined;
+  onDone: () => void;
+  onSaved: () => void;
+}) {
   const me = s.self;
   const myRank = me ? rankOf(me, s.roles) : 0;
   const maxRank = Math.min(myRank - 1, RANK.customMax);
@@ -159,7 +180,7 @@ function RoleEditor({ session: s, role, onDone }: { session: ScreenSession; role
     if (!role) s.createRole(name.trim(), colour, ordered, position);
     else if (!access.detailsEditable) s.updateRole(role.id, { permissions: ordered });
     else s.updateRole(role.id, { name: name.trim(), colour, position, permissions: ordered });
-    onDone();
+    onSaved();
   };
 
   return (
