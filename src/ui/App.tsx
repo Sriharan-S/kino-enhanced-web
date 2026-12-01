@@ -5,6 +5,8 @@ import { load, loadTheatres, type TheatreApi, type TheatreEntry, TheatreError, T
 import type { CreateScreenRequest, ResolveResponse } from "../core/protocol";
 import { ScreenSession } from "../core/session";
 import { Html5Playback } from "../player/html5";
+import { PlaybackSwitch } from "../player/switch";
+import { YouTubePlayback } from "../player/youtube";
 import { describeError, Dialog } from "./common";
 import { Lobby } from "./Lobby";
 import { ScreenView } from "./ScreenView";
@@ -49,7 +51,8 @@ export function App() {
     v.preload = "auto";
     return v;
   }, []);
-  const playback = useMemo(() => new Html5Playback(video), [video]);
+  // The <video> for files and links, the YouTube player for YouTube items (C-14.5).
+  const playback = useMemo(() => new PlaybackSwitch(new Html5Playback(video), new YouTubePlayback()), [video]);
   const handledHash = useRef(false);
 
   // The address bar names the current screen, also after a new code (C-6.10), so a reload rejoins it.

@@ -5,7 +5,7 @@ import { load, store, type TheatreEntry } from "../core/net";
 import { expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
 import { MediaController } from "../player/controller";
-import type { Html5Playback } from "../player/html5";
+import type { PlaybackSwitch } from "../player/switch";
 import { clockTime, Dialog, describeError, formatTime, useSubscribe } from "./common";
 import { Icon } from "./Icon";
 import { ChatPanel } from "./Chat";
@@ -21,7 +21,7 @@ import { StatusReporter } from "../core/sync";
 interface Props {
   session: ScreenSession;
   theatre: TheatreEntry;
-  playback: Html5Playback;
+  playback: PlaybackSwitch;
   onLeave: (reason?: string) => void;
 }
 
@@ -71,8 +71,15 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     const box = boxRef.current;
     if (!box) return;
     box.prepend(playback.video);
+    box.prepend(playback.youtube.element);
     const unwatch = watchVideo(playback.video);
+    const v = playback.video;
+    const follow = () => playback.youtube.setVolume(v.volume, v.muted);
+    v.addEventListener("volumechange", follow);
+    follow();
     return () => {
+      v.removeEventListener("volumechange", follow);
+      playback.youtube.element.remove();
       unwatch();
       playback.video.remove();
     };
@@ -163,9 +170,16 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   // A click on the picture plays or pauses, but only once it's clear it isn't the first half of a double-click
   // (fullscreen): otherwise a double-click would send play and pause to everyone.
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A click on the picture: the <video>, or the YouTube area (its frame ignores the mouse, so the box gets it). */
+  const onPicture = (t: EventTarget) =>
+    t === playback.video ||
+    (playback.usingYouTube &&
+      t instanceof Element &&
+      !!t.closest(".yt-box, .video-box") &&
+      !t.closest(".banner, .overlay, .toast-stack, button"));
   const onVideoClick = useCallback(
     (e: React.MouseEvent) => {
-      if (e.target !== playback.video) return;
+      if (!onPicture(e.target)) return;
       if (wokeByTap.current) {
         wokeByTap.current = false;
         return;
@@ -321,14 +335,16 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const addLink = async (it: { kind: "url" | "youtube"; name: string; duration: null; url: string }, now: boolean) => {
     setLinkOpen(false);
     const duration = it.kind === "url" ? await probeLinkDuration(it.url) : null;
-    const item = { ...it, duration };
+    const name = it.kind === "youtube" ? await youTubeTitle(it.url, it.name) : it.name;
+    const item = { ...it, name, duration };
     if (now || !s.currentItem) s.load(item);
     else s.addToPlaylist([item]);
   };
 
   const startClick = () => {
     setBlocked(false);
-    void playback.video.play().catch(() => setBlocked(true));
+    if (playback.usingYouTube) playback.youtube.playFromGesture();
+    else void playback.video.play().catch(() => setBlocked(true));
   };
 
   const hold = s.hold;
@@ -386,7 +402,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           </button>
         </div>
 
-        <div className="video-box" ref={boxRef} onDoubleClick={(e) => e.target === playback.video && fullscreen()} onClick={onVideoClick}>
+        <div className="video-box" ref={boxRef} onDoubleClick={(e) => onPicture(e.target) && fullscreen()} onClick={onVideoClick}>
           {hold && hold.length > 0 && (
             <div className="banner">
               <span>⏸ Waiting for {hold.join(", ")}</span>
@@ -572,7 +588,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
 
 function Controls(props: {
   session: ScreenSession;
-  playback: Html5Playback;
+  playback: PlaybackSwitch;
   canToggle: boolean;
   canSeek: boolean;
   canSkip: boolean;
@@ -925,6 +941,7 @@ function Playlist({
             return (
               <div
                 key={it.id}
+                data-kind={it.kind}
                 className={`list-item ${current ? "current" : ""}${dragId === it.id ? " dragging" : ""}${dropAt === i && dragId ? " drop-here" : ""}`}
                 draggable={canReorder}
                 onDragStart={(e) => {
@@ -1117,7 +1134,7 @@ function LinkDialog({
         onSubmit={(e) => {
           e.preventDefault();
           if (!ok) return;
-          if (yt) onAdd({ kind: "youtube", name: `YouTube ${yt}`, duration: null, url: youTubeWatchUrl(yt) }, openNow);
+          if (yt) onAdd({ kind: "youtube", name: `YouTube video ${yt}`, duration: null, url: youTubeWatchUrl(yt) }, openNow);
           else {
             const u = new URL(url.trim());
             const name = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() ?? u.hostname);
@@ -1127,7 +1144,9 @@ function LinkDialog({
       >
         <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
         {!canExternal && <p className="error-text small">You don't have permission to add links in this screen.</p>}
-        {yt && <p className="muted small">YouTube plays in Kino for Windows; web support is coming.</p>}
+        {yt && (
+          <p className="muted small">It plays in YouTube's own player, so YouTube's rules apply (some owners don't allow other sites).</p>
+        )}
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
@@ -1169,4 +1188,19 @@ async function droppedFiles(dt: DataTransfer): Promise<File[]> {
     }
   }
   return out;
+}
+
+/** A YouTube video's title from oEmbed (no API key), or the fallback (C-14.9). */
+async function youTubeTitle(watchUrl: string, fallback: string): Promise<string> {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 5000);
+    const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl)}`, { signal: ctl.signal });
+    clearTimeout(t);
+    if (!res.ok) return fallback;
+    const title = ((await res.json()) as { title?: unknown }).title;
+    return typeof title === "string" && title.trim() ? title.trim().slice(0, 200) : fallback;
+  } catch {
+    return fallback;
+  }
 }

@@ -1052,3 +1052,22 @@ fieldset.plain {
 .list-item.drop-here {
   box-shadow: inset 0 2px 0 var(--accent);
 }
+
+/* YouTube items (C-14.5): YouTube's player over the video area; Kino's controls drive it, so it never takes the mouse. */
+.yt-box {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+.yt-box[hidden] {
+  display: none;
+}
+.yt-box iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+.video-box video[hidden] {
+  display: none;
+}

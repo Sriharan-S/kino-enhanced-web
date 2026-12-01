@@ -1,10 +1,11 @@
 // Which file plays for the screen's current item (spec §13): this viewer's own copies, matched to playlist items by
 // duration then name, and loading the right one into the <video>. Port of MainWindow.Playlist.cs.
 import { diag } from "../core/diag";
-import { autoMap, compare, isMediaFile, type LocalFile, type MatchKind, naturalCompare, probeDuration } from "../core/media";
+import { autoMap, compare, isMediaFile, type LocalFile, type MatchKind, naturalCompare, probeDuration, youTubeId } from "../core/media";
 import { type Item, Permissions } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
-import type { Html5Playback } from "./html5";
+import { DEFAULT_SETTINGS, YOUTUBE_SETTINGS } from "../core/sync";
+import type { PlaybackSwitch } from "./switch";
 
 export const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
@@ -74,7 +75,7 @@ export class MediaController {
 
   constructor(
     private readonly session: ScreenSession,
-    private readonly playback: Html5Playback,
+    private readonly playback: PlaybackSwitch,
   ) {
     session.engine.requireLoadedItem = true; // never drive the wrong file while the right one loads
     this.unsubscribe.push(
@@ -84,7 +85,49 @@ export class MediaController {
     const v = playback.video;
     v.addEventListener("loadedmetadata", this.onLoaded);
     v.addEventListener("error", this.onError);
+    const yt = playback.youtube;
+    yt.onReady = (id) => this.onYouTubeReady(id);
+    yt.onEnded = (id) => this.onYouTubeEnded(id);
+    yt.onError = (id, message) => this.onYouTubeError(id, message);
     this.remap();
+  }
+
+  /** The current YouTube item's video id, if it is one. */
+  private currentYouTube(): { item: Item; id: string } | null {
+    const item = this.session.currentItem;
+    if (item?.kind !== "youtube") return null;
+    const id = youTubeId(item.url ?? "");
+    return id ? { item, id } : null;
+  }
+
+  private onYouTubeReady(videoId: string) {
+    const cur = this.currentYouTube();
+    if (!cur || cur.id !== videoId) return;
+    this.loadingItemId = null;
+    this.session.engine.loadedItemId = cur.item.id;
+    this.onChange();
+  }
+
+  /** The screen moves on when everyone has finished a YouTube item (C-14.8). */
+  private onYouTubeEnded(videoId: string) {
+    const cur = this.currentYouTube();
+    if (!cur || cur.id !== videoId || this.endedSent === cur.item.id) return;
+    this.endedSent = cur.item.id;
+    this.session.reportEnded(cur.item.id);
+  }
+
+  /** It can't play here (C-14.10): say why, show "no file" to the others, and don't hold the screen up. */
+  private onYouTubeError(videoId: string, message: string) {
+    const cur = this.currentYouTube();
+    if (!cur || cur.id !== videoId) return;
+    this.failed = { source: `youtube:${videoId}`, message };
+    this.error = message;
+    this.session.engine.loadedItemId = null;
+    if (this.endedSent !== cur.item.id) {
+      this.endedSent = cur.item.id;
+      this.session.reportEnded(cur.item.id);
+    }
+    this.onChange();
   }
 
   dispose() {
@@ -129,18 +172,42 @@ export class MediaController {
       return;
     }
     if (item.kind === "youtube") {
-      s.engine.loadedItemId = null;
-      // The theatre moves on from a YouTube item when everyone has reached its end (C-14.8). This client can't play
-      // it yet, so it counts as finished at once and never holds the others up.
-      if (this.endedSent !== item.id) {
-        this.endedSent = item.id;
-        s.reportEnded(item.id);
+      // The official YouTube player (C-14.5), driven like a video with YouTube's rules: no speed changes, seeks past
+      // 1.5 s (C-14.6).
+      this.playback.use(true);
+      s.engine.settings = YOUTUBE_SETTINGS;
+      const id = youTubeId(item.url ?? "");
+      if (!id) {
+        s.engine.loadedItemId = null;
+        this.error = "This YouTube link isn't valid.";
+        if (this.endedSent !== item.id) {
+          this.endedSent = item.id;
+          s.reportEnded(item.id); // never hold the screen up
+        }
+        return;
       }
-      this.error =
-        "YouTube videos don't play in the web client yet. The others keep watching, and you'll rejoin on the next item. " +
-        "Kino for Windows plays YouTube.";
+      if (this.failed?.source === `youtube:${id}`) {
+        s.engine.loadedItemId = null;
+        this.error = this.failed.message;
+        return;
+      }
+      const yt = this.playback.youtube;
+      if (yt.videoId === id && this.loadingItemId !== item.id) {
+        s.engine.loadedItemId = item.id;
+        return;
+      }
+      if (this.loadingItemId === item.id) return; // on its way
+      diag.add("media", `load ${item.id} (youtube ${id})`);
+      this.loadingItemId = item.id;
+      s.engine.loadedItemId = null;
+      void yt.load(id).catch((e: Error) => this.onYouTubeError(id, e.message));
       return;
     }
+    if (this.playback.usingYouTube) {
+      this.playback.use(false);
+      this.loadingItemId = null;
+    }
+    s.engine.settings = DEFAULT_SETTINGS;
     let source: string | null = null;
     let src: () => string = () => "";
     if (item.kind === "local") {

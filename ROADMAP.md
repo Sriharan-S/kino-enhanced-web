@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 170 · 🟨 23 · ⬜ 99 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 177 · 🟨 21 · ⬜ 94 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -378,14 +378,14 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-14.1 | Add a link: direct URL or YouTube, detected | C-14.1 | ✅ | `ui/ScreenView.tsx:663-705`, `core/media.ts:89-99` | unit (`YouTube ids`) |
 | WEB-14.2 | Direct URL items play on every viewer | C-14.2 | ✅ | `player/controller.ts:99-103` | Limited to the browser's codecs; UI: manual |
 | WEB-14.3 | URL items get a duration, so they end and auto-advance | C-14.3 | ✅ | `core/media.ts` (`probeLinkDuration`), `ui/ScreenView.tsx` (`addLink`), `player/controller.ts` (`onLoaded`) | Links probed (metadata, 10 s) before they're sent; the host sends `item.duration` once its player knows a length the item lacks. Th smoke covers the theatre side; checked by code review and tests on 2026-12-01, not by hand |
-| WEB-14.5 | YouTube player | C-14.5 | ⬜ | `player/controller.ts:81-85` | "YouTube items don't play in the web client yet. Use Kino for Windows for this one." |
-| WEB-14.6 | YouTube sync rules | C-14.6 | 🟨 | `core/sync.ts:53-62` | `YOUTUBE_SETTINGS` exists in `core/sync.ts`, unused |
-| WEB-14.7 | Ads and YouTube buffering count as buffering | C-14.7 | ⬜ |  | Not built |
-| WEB-14.8 | End of a YouTube item: wait for everyone, host can skip | C-14.8 | 🟨 | `player/controller.ts` | Until YouTube plays (WEB-14.P1), the client sends `item.ended` at once and tells the viewer, so it never blocks the screen. Live test and browser test cover it. ✅ once `item.ended` is sent at the real end |
-| WEB-14.9 | YouTube titles | C-14.9 | ⬜ | `ui/ScreenView.tsx:683` | Named "YouTube {id}" |
-| WEB-14.10 | YouTube errors explained | C-14.10 | ⬜ |  | Not built |
+| WEB-14.5 | YouTube player | C-14.5 | ✅ | `player/controller.ts:81-85` | `player/youtube.ts` (`YouTubePlayback`) behind `player/switch.ts`: YouTube's controls hidden, Kino's drive it; position every 200 ms, extrapolated; volume and mute follow Kino's. e2e (plays a YouTube item in sync); checked by code review and tests on 2026-12-01, not by hand |
+| WEB-14.6 | YouTube sync rules | C-14.6 | ✅ | `core/sync.ts:53-62` | `YOUTUBE_SETTINGS` while a YouTube item is current: no speed changes, seeks past 1.5 s; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-14.7 | Ads and YouTube buffering count as buffering | C-14.7 | ✅ |  | YouTube's buffering state, and "unstarted" while asked to play (an ad or a click-to-play wall), count as buffering (`isBuffering`); checked by code review and tests on 2026-12-01, not by hand |
+| WEB-14.8 | End of a YouTube item: wait for everyone, host can skip | C-14.8 | ✅ | `player/controller.ts` | Each client sends `item.ended` when its player reaches the end; one that can't play it (an error) sends it at once and says why, so the screen is never held up; Next skips at any time (e2e); checked by code review and tests on 2026-12-01, not by hand |
+| WEB-14.9 | YouTube titles | C-14.9 | ✅ | `ui/ScreenView.tsx:683` | Title from YouTube oEmbed (no key), falling back to "YouTube video {id}". e2e (the item gets the video's title); checked by code review and tests on 2026-12-01, not by hand |
+| WEB-14.10 | YouTube errors explained | C-14.10 | ✅ |  | 101/150 "The owner doesn't allow this video to be played outside YouTube", 100 "This video is private or was removed", others "YouTube couldn't play this video (error n)"; the viewer shows "no file" to the others and the screen isn't held up; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.11 | A link that won't play says why | C-14.11 | ✅ | `player/controller.ts` (`linkProblem`, `probeLink`) | Names a refusal ("The link answered 403…"), a web page given as a video link, or a network error; otherwise says the server may refuse it or the format isn't supported, instead of blaming the format alone. Unit and e2e (a 404 link); checked by code review and tests on 2026-12-01, not by hand |
-| WEB-14.P1 | YouTube IFrame API in the browser | Platform-only (C-14.5) | ⬜ | `public/_headers`, `player/` | CSP needs `script-src https://www.youtube.com` (today `'self'`), or embed the directory's `/yt` page in a frame and talk to it with `postMessage`; sound needs a tap first |
+| WEB-14.P1 | YouTube IFrame API in the browser | Platform-only (C-14.5) | ✅ | `public/_headers`, `player/` | The IFrame API loaded straight from `https://www.youtube.com/iframe_api` (CSP `script-src` allows it); the player is a frame over the video area that ignores the mouse; "Tap to start" when the browser wants a gesture. e2e; checked by code review and tests on 2026-12-01, not by hand |
 
 ## WEB-15. Codecs and formats
 
@@ -619,3 +619,4 @@ the official YouTube IFrame player with Kino's own controls (WEB-14.5); a Kino-o
   press when an anchor arrived between presses (fixed on Windows too).
 - 2026-12-01: the Windows player layout on the web (WEB-12.12, 🟨) with the same Fluent System Icons (WEB-23.4, 🟨).
 - 2026-12-01: step 6 (playlist parity): Match my files and the reload note ✅; folders, Move down and drag, Open now, link durations (client side) 🟨.
+- 2026-12-01: the sync fix (one timeline, WEB-11.15) and step 7: YouTube plays in the browser (WEB-14.P1, WEB-14.5 to WEB-14.10 ✅).

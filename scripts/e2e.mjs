@@ -394,35 +394,57 @@ try {
     timeout: 10_000,
   });
 
-  // YouTube doesn't play in the web client yet, so web viewers report it ended at once and the screen moves on to the
-  // next item by itself instead of waiting forever (C-14.8).
+  // YouTube (C-14.5): the official player takes over the picture and plays in sync, or says why it can't (C-14.10).
   await host.getByRole("button", { name: "＋ Link" }).click();
-  await host.getByPlaceholder("https://…").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await host.getByPlaceholder("https://…").fill("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
   await host.locator(".dialog .actions .primary").click();
-  const ytRow = host.locator(".side .list-item", { hasText: "YouTube" });
+  const ytRow = host.locator(".side .list-item[data-kind=youtube]");
   await ytRow.waitFor();
+  const ytName = (await ytRow.locator(".name").textContent())?.trim() ?? "";
+  console.log(`     YouTube item named: ${ytName}`);
   await ytRow.getByTitle("Move up").click();
-  await host.waitForFunction(() => document.querySelector(".side .list-item")?.textContent?.includes("YouTube"), null, { timeout: 10_000 });
+  await host.waitForFunction(() => document.querySelector(".side .list-item")?.getAttribute("data-kind") === "youtube", null, {
+    timeout: 10_000,
+  });
   await ytRow.getByTitle("Play now").click();
-  const advanced = await host
+  const ytOutcome = await host
     .waitForFunction(
       () => {
-        const cur = document.querySelector(".side .list-item.current")?.textContent ?? "";
-        return cur.includes("Test Clip") && document.querySelector("video").currentTime < 3;
+        const box = document.querySelector(".yt-box");
+        const playing =
+          box &&
+          !box.hidden &&
+          box.querySelector("iframe") &&
+          /Playing|In sync|Catching|Starting|Settling/.test(document.querySelector(".sync-readout")?.textContent ?? "");
+        const explained = /YouTube|private|owner|couldn't be loaded/.test(document.querySelector(".overlay h3 + p")?.textContent ?? "");
+        return playing ? "plays" : explained ? document.querySelector(".overlay h3 + p").textContent : null;
       },
       null,
-      { timeout: 15_000 },
+      { timeout: 25_000 },
     )
+    .then(
+      (h) => h.jsonValue(),
+      () => null,
+    );
+  check(!!ytOutcome, `a YouTube item plays in the web client, or says why it can't (${ytOutcome})`);
+  // Next moves on from it (anyone with playback.skip), back to the clip.
+  await host.getByRole("button", { name: "Next item" }).click();
+  const advanced = await host
+    .waitForFunction(() => document.querySelector(".side .list-item.current")?.textContent?.includes("Test Clip"), null, {
+      timeout: 15_000,
+    })
     .then(
       () => true,
       () => false,
     );
-  check(advanced, "a YouTube item doesn't hold up a screen of web viewers: it moved on to the next item");
+  check(advanced, "Next moves on from a YouTube item to the clip");
 
   // Move down (C-13.7): the YouTube row goes back below the clip.
   await ytRow.getByTitle("Move down").click();
   const movedDown = await host
-    .waitForFunction(() => document.querySelectorAll(".side .list-item")[1]?.textContent?.includes("YouTube"), null, { timeout: 10_000 })
+    .waitForFunction(() => document.querySelectorAll(".side .list-item")[1]?.getAttribute("data-kind") === "youtube", null, {
+      timeout: 10_000,
+    })
     .then(
       () => true,
       () => false,
