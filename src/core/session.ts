@@ -498,6 +498,8 @@ export class ScreenSession {
   removeItem = (id: string) => this.send("playlist.remove", { id });
   moveItem = (id: string, to: number) => this.send("playlist.move", { id, to });
   playItem = (id: string) => this.send("playlist.play", { id });
+  /** The host gives a link its length once its player knows it, so the screen can end it (C-14.3). */
+  setItemDuration = (id: string, duration: number) => this.send("item.duration", { id, duration });
   skip = (next: boolean) => this.send("skip", { direction: next ? "next" : "previous" });
   reportEnded = (id: string) => this.send("item.ended", { id });
   sendChat = (text: string) => this.send("chat.send", { text });

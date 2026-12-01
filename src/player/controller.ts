@@ -196,8 +196,14 @@ export class MediaController {
     }
     const id = this.loadingItemId;
     this.loadingItemId = null;
-    if (id && this.session.currentItem?.id === id) this.session.engine.loadedItemId = id;
-    else this.ensureCurrentLoaded();
+    const cur = this.session.currentItem;
+    if (id && cur?.id === id) {
+      this.session.engine.loadedItemId = id;
+      // A link added without a length: the host's player knows it now, so the screen can end it (C-14.3).
+      const d = this.playback.mediaDuration;
+      if (cur.kind === "url" && cur.duration === null && d !== null && d > 0 && this.session.isTimelineAuthority)
+        this.session.setItemDuration(cur.id, Math.round(d * 1000) / 1000);
+    } else this.ensureCurrentLoaded();
     this.onChange();
   };
 

@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 169 · 🟨 24 · ⬜ 99 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 170 · 🟨 23 · ⬜ 99 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -370,7 +370,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-14.1 | Add a link: direct URL or YouTube, detected | C-14.1 | ✅ | `ui/ScreenView.tsx:663-705`, `core/media.ts:89-99` | unit (`YouTube ids`) |
 | WEB-14.2 | Direct URL items play on every viewer | C-14.2 | ✅ | `player/controller.ts:99-103` | Limited to the browser's codecs; UI: manual |
-| WEB-14.3 | URL items get a duration, so they end and auto-advance | C-14.3 | 🟨 | `core/media.ts` (`probeLinkDuration`), `ui/ScreenView.tsx` (`addLink`) | AC 1: links are probed (metadata, 10 s) before they're sent. AC 2 and 3 need the theatre's `item.duration` message (not built) |
+| WEB-14.3 | URL items get a duration, so they end and auto-advance | C-14.3 | ✅ | `core/media.ts` (`probeLinkDuration`), `ui/ScreenView.tsx` (`addLink`), `player/controller.ts` (`onLoaded`) | Links probed (metadata, 10 s) before they're sent; the host sends `item.duration` once its player knows a length the item lacks. Th smoke covers the theatre side; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.5 | YouTube player | C-14.5 | ⬜ | `player/controller.ts:81-85` | "YouTube items don't play in the web client yet. Use Kino for Windows for this one." |
 | WEB-14.6 | YouTube sync rules | C-14.6 | 🟨 | `core/sync.ts:53-62` | `YOUTUBE_SETTINGS` exists in `core/sync.ts`, unused |
 | WEB-14.7 | Ads and YouTube buffering count as buffering | C-14.7 | ⬜ |  | Not built |
