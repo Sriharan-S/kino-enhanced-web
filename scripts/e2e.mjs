@@ -30,7 +30,14 @@ const browser = await chromium.launch({ channel, headless: true, args: ["--autop
 try {
   const open = async (name) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 }, bypassCSP: true }); // the test injects its video encoder
-    await ctx.addInitScript((n) => localStorage.setItem("kino.name", n), name);
+    // Runs in every frame; YouTube's sandboxed frames deny storage, so skip them quietly.
+    await ctx.addInitScript((n) => {
+      try {
+        localStorage.setItem("kino.name", n);
+      } catch {
+        /* not our frame */
+      }
+    }, name);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => console.log(`[${name}] page error: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && console.log(`[${name}] console: ${m.text()}`));

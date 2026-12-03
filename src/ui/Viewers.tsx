@@ -141,7 +141,7 @@ export function Viewers({
         {sorted.map((v) => {
           const actions = viewerActions(s.self, v, s.roles, s.coHosts);
           const reconnecting = v.connected === false;
-          const st = STATUS[v.status ?? "sync"]!;
+          const st = STATUS[v.status ?? "sync"] ?? STATUS.sync!; // a status from a newer theatre: shown as in sync, not a crash
           return (
             <div key={v.id} className={`list-item viewer ${reconnecting ? "away" : ""}`}>
               <div style={{ minWidth: 0 }}>

@@ -20,6 +20,21 @@ describe("diagnostics log", () => {
     expect(short({ a: 1 })).toBe('{"a":1}');
     expect(short("x".repeat(400), 10)).toBe(`"${"x".repeat(9)}…`);
   });
+
+  it("never shows names, chat text or secrets (C-19.8)", () => {
+    const line = short(
+      {
+        viewers: [{ id: "v1", name: "Alice" }],
+        ready: { by: "Bob", answers: {} },
+        chat: [{ from: "v1", text: "hello", gif: { url: "https://i.giphy.com/a.gif", title: "Cat" } }],
+        sub: { fromName: "Carol", fileName: "movie.srt" },
+        auth: { token: "t", password: "p", claim: "c" },
+      },
+      2000,
+    );
+    for (const secret of ["Alice", "Bob", "hello", "Cat", "Carol", "movie.srt", '"t"', '"p"', '"c"']) expect(line).not.toContain(secret);
+    expect(line).toContain('"id":"v1"');
+  });
 });
 
 describe("why a link didn't play", () => {

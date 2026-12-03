@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { diag, watchVideo } from "../core/diag";
-import { DIRECTORY_JOIN, probeLinkDuration, seekTimeAt, seekXAt, topLevelMedia, youTubeId, youTubeWatchUrl } from "../core/media";
+import {
+  DIRECTORY_JOIN,
+  isMediaFile,
+  probeLinkDuration,
+  seekTimeAt,
+  seekXAt,
+  topLevelMedia,
+  youTubeId,
+  youTubeWatchUrl,
+} from "../core/media";
 import { load, store, type TheatreEntry } from "../core/net";
 import { type ChatMessage, expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
 import { isGifLink } from "../core/chat";
@@ -67,10 +76,17 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [blocked, setBlocked] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [dragCount, setDragCount] = useState(0); // how many things are being dragged (folders count as one)
   const [inviteOpen, setInviteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  // Dialogs are drawn over the page, not inside the fullscreen video: opening one leaves fullscreen, or it would be
+  // invisible (and every shortcut off while it is open).
+  const dialogOpen = inviteOpen || settingsOpen || rolesOpen || linkOpen;
+  useEffect(() => {
+    if (dialogOpen && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  }, [dialogOpen]);
   const stageRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
@@ -119,7 +135,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
 
   const toast = useCallback((text: string) => {
     const id = Math.random();
-    setToasts((t) => [...t.slice(-3), { id, text }]);
+    setToasts((t) => [...t.slice(-2), { id, text }]); // at most 3, as on Windows
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
   }, []);
 
@@ -141,7 +157,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
         if (m.kind === "system" || m.from === s.self?.id || s.quiet.hidden(m.from)) return;
         const chatShown = tabRef.current === "chat" && !document.fullscreenElement;
         if (tabRef.current !== "chat") setUnread((n) => n + 1);
-        // Pop-ups over the video, bottom left, also in fullscreen, unless the chat is in view or they're muted here
+        // Pop-ups over the video, bottom right, also in fullscreen, unless the chat is in view or they're muted here
         // (C-18.8): at most 3, for 6 s (a GIF 8 s).
         if (chatShown || s.quiet.silenced(m.from)) return;
         setPops((p) => [...p.filter((x) => x.id !== m.id).slice(-(MAX_POPS - 1)), m]);
@@ -288,7 +304,9 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
       .downloadSubtitle(meta)
       .then((bytes) => {
         if (gone) return;
-        const format = (["srt", "vtt", "ass"].includes(meta.format) ? meta.format : "srt") as SubFormat;
+        // SSA is read as ASS (the same layout; Windows shares .ssa files as "ssa").
+        const format: SubFormat =
+          meta.format === "ssa" ? "ass" : ((["srt", "vtt", "ass"].includes(meta.format) ? meta.format : "srt") as SubFormat);
         setSharedCues((all) => ({ ...all, [sharedId]: parseSubtitles(new TextDecoder().decode(bytes), format) }));
       })
       .catch((e: Error) => toast(`Couldn't load the subtitles: ${e.message}`));
@@ -407,7 +425,10 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     if (e.dataTransfer.types.includes(PLAYLIST_ROW)) return; // a playlist row being reordered
     const files = await droppedFiles(e.dataTransfer);
     if (files.length === 0) return;
-    if (item?.kind === "local" && controller.currentNeedsFile && files.length === 1) void controller.pickFor(item.id, files[0]!);
+    // One video or audio file while the current item needs your copy: it becomes your copy (C-13.6). A lone subtitle
+    // (or anything else) goes through the usual offer, which knows what to do with it.
+    if (item?.kind === "local" && controller.currentNeedsFile && files.length === 1 && isMediaFile(files[0]!.name))
+      void controller.pickFor(item.id, files[0]!);
     else void controller.offerFiles(files, canAdd, !item);
   };
 
@@ -452,19 +473,18 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const hold = s.hold;
 
   return (
-    <div className="screen">
-      <div
-        className={`stage${idle ? " idle" : ""}`}
-        ref={stageRef}
-        onPointerMove={onStagePointer}
-        onPointerDown={onStagePointer}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
-        onDrop={onDrop}
-      >
+    <div
+      className="screen"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return; // a playlist row being reordered, or text
+        e.preventDefault();
+        setDragCount(e.dataTransfer.items.length);
+        setDragging(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragging(false)}
+      onDrop={onDrop}
+    >
+      <div className={`stage${idle ? " idle" : ""}`} ref={stageRef} onPointerMove={onStagePointer} onPointerDown={onStagePointer}>
         <div className="topbar">
           <div className="top-left">
             <div className="title" title={item?.name}>
@@ -613,7 +633,16 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           )}
           {dragging && (
             <div className="overlay drop">
-              <h3>Drop to {controller.currentNeedsFile ? "use as your copy" : canAdd ? "add to the playlist" : "match files"}</h3>
+              <h3>
+                Drop to{" "}
+                {controller.currentNeedsFile && dragCount === 1
+                  ? "use as your copy"
+                  : canAdd
+                    ? dragCount > 1
+                      ? `add ${dragCount} to the playlist`
+                      : "add to the playlist"
+                    : "match with the playlist"}
+              </h3>
             </div>
           )}
           {item && item.kind !== "youtube" && <SubtitleLayer cues={subCues} playback={playback} offset={subOffset} look={subLook} />}
@@ -1592,20 +1621,22 @@ function LinkDialog({
   const yt = youTubeId(url);
   const direct = /^https?:\/\/\S+$/i.test(url.trim());
   const ok = canExternal && (yt !== null || direct);
-  const [openNow, setOpenNow] = useState(false);
+  const submit = (now: boolean) => {
+    if (!ok) return;
+    if (yt) onAdd({ kind: "youtube", name: `YouTube video ${yt}`, duration: null, url: youTubeWatchUrl(yt) }, now);
+    else {
+      const u = new URL(url.trim());
+      const name = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() ?? u.hostname);
+      onAdd({ kind: "url", name: name.slice(0, 200) || u.hostname, duration: null, url: u.toString() }, now);
+    }
+  };
   return (
     <Dialog title="Add a link" onClose={onClose}>
       <p className="muted small">A direct video link (MP4, WebM…) or a YouTube video. Everyone streams it from the source.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!ok) return;
-          if (yt) onAdd({ kind: "youtube", name: `YouTube video ${yt}`, duration: null, url: youTubeWatchUrl(yt) }, openNow);
-          else {
-            const u = new URL(url.trim());
-            const name = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() ?? u.hostname);
-            onAdd({ kind: "url", name: name.slice(0, 200) || u.hostname, duration: null, url: u.toString() }, openNow);
-          }
+          submit(false); // Enter adds; "Open now" is only ever a click
         }}
       >
         <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
@@ -1617,10 +1648,10 @@ function LinkDialog({
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn" disabled={!ok} onClick={() => setOpenNow(true)} title="Play it now, after the current item">
+          <button type="button" className="btn" disabled={!ok} onClick={() => submit(true)} title="Play it now, after the current item">
             Open now
           </button>
-          <button className="btn primary" disabled={!ok} onClick={() => setOpenNow(false)}>
+          <button type="submit" className="btn primary" disabled={!ok}>
             Add
           </button>
         </div>

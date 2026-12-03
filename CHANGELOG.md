@@ -6,6 +6,16 @@ About (lobby footer) and in `/version.json`.
 
 ## 2026-12-03
 
+- **Fixes found while writing the wiki reference:**
+  - The diagnostics log no longer contains names, chat text or GIF titles (the same rule as Windows).
+  - `.ssa` subtitles shared from Windows now show (read as ASS).
+  - Opening Screen settings, Invite, Roles or Add a link in fullscreen leaves fullscreen, so the dialog is visible.
+  - Files dropped anywhere on the screen (the side panel too) are taken, instead of the browser opening the file and
+    leaving the screen; a lone subtitle file is no longer taken as your copy of the video; the drop hint counts files.
+  - Enter in "Add a link" adds the link; "Open now" only when clicked.
+  - Reactions rise from above the fullscreen bar while it shows; at most 3 notices at once.
+  - After a failed reconnect the lobby says so in a sentence instead of the raw reason.
+  - A viewer status from a newer theatre shows as "in sync" instead of breaking the viewers list.
 - **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured
   again fully at once instead of being nudged by the slower samples.
 - **Show sync details** (Picture and sound): turn the drift and speed numbers under the video off or on; remembered on

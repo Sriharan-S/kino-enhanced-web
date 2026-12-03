@@ -42,6 +42,8 @@ export function formatTime(seconds: number | null | undefined): string {
 
 /** Plain-language text for theatre error codes. */
 export function describeError(code: string | null | undefined, fallback: string): string {
+  // The session ends with this after the reconnect window (the same sentence as Windows).
+  if (code?.startsWith("couldn't reconnect")) return "The connection to the screen dropped and couldn't be restored within a minute.";
   switch (code) {
     case "wrong_password":
       return "Wrong password.";

@@ -525,6 +525,13 @@ button.link:hover {
 .stage:fullscreen:not(.idle) .video-box .corner-stack {
   translate: 0 -96px;
 }
+/* Reactions rise from above the fullscreen bar while it shows, as the pop-ups do (they would start under it). */
+.stage:fullscreen .video-box .float-reaction {
+  transition: bottom 200ms ease;
+}
+.stage:fullscreen:not(.idle) .video-box .float-reaction {
+  bottom: 108px;
+}
 .stage.idle:fullscreen,
 .stage.idle:fullscreen * {
   cursor: none !important;

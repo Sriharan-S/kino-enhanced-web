@@ -41,11 +41,17 @@ class DiagLog {
 
 export const diag = new DiagLog();
 
-/** Compact JSON for a log line. */
+/**
+ * Fields a log line never shows (C-19.8): names (people and files), chat text, GIF titles and secrets. The same list as
+ * the Windows app (`Kino.Core/Diag.cs`).
+ */
+export const SCRUBBED_KEYS = new Set(["name", "filename", "fromname", "by", "text", "title", "password", "claim", "token"]);
+
+/** Compact JSON for a log line, with the private fields replaced by "…". */
 export function short(v: unknown, max = 300): string {
   let s: string;
   try {
-    s = JSON.stringify(v) ?? String(v);
+    s = JSON.stringify(v, (key, val: unknown) => (key && SCRUBBED_KEYS.has(key.toLowerCase()) ? "…" : val)) ?? String(v);
   } catch {
     s = String(v);
   }
