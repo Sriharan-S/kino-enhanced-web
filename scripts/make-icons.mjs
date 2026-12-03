@@ -28,6 +28,7 @@ const ICONS = {
   invite: "person_add",
   readyCheck: "checkmark_circle",
   lock: "lock_closed",
+  mute: "alert_off",
 };
 
 const lines = [];

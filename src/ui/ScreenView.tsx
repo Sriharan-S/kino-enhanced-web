@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { diag, watchVideo } from "../core/diag";
 import { DIRECTORY_JOIN, probeLinkDuration, seekTimeAt, seekXAt, topLevelMedia, youTubeId, youTubeWatchUrl } from "../core/media";
 import { load, store, type TheatreEntry } from "../core/net";
-import { expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
+import { type ChatMessage, expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
+import { isGifLink } from "../core/chat";
 import type { ScreenSession } from "../core/session";
 import { MediaController } from "../player/controller";
 import type { PlaybackSwitch } from "../player/switch";
@@ -41,6 +42,9 @@ interface Props {
   onLeave: (reason?: string) => void;
 }
 
+/** Chat pop-ups shown at once over the video (C-18.8). */
+const MAX_POPS = 3;
+
 /** How long a click on the video waits to see whether it becomes a double-click. */
 const DOUBLE_CLICK_MS = 250;
 
@@ -58,6 +62,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   tabRef.current = tab;
   const [unread, setUnread] = useState(0);
   const [floating, setFloating] = useState<{ id: number; name: string; emoji: string; left: number }[]>([]);
+  const [pops, setPops] = useState<ChatMessage[]>([]);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [blocked, setBlocked] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -125,13 +130,21 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
       s.error.on((e: ServerError) => toast(describeError(e.code, e.message))),
       // Reactions float over the video for 3 s, at most 6 at once, and are never stored (C-18.3.2).
       s.reaction.on((r) => {
+        if (s.quiet.hidden(r.from)) return;
         const id = Math.random();
         setFloating((f) => [...f.slice(-(MAX_FLOATING_REACTIONS - 1)), { id, name: r.name, emoji: r.emoji, left: 8 + Math.random() * 70 }]);
         setTimeout(() => setFloating((f) => f.filter((x) => x.id !== id)), REACTION_MS);
       }),
       // Unread messages from others while the Chat tab is hidden (C-18.1).
       s.chatReceived.on((m) => {
-        if (tabRef.current !== "chat" && m.kind !== "system" && m.from !== s.self?.id) setUnread((n) => n + 1);
+        if (m.kind === "system" || m.from === s.self?.id || s.quiet.hidden(m.from)) return;
+        const chatShown = tabRef.current === "chat" && !document.fullscreenElement;
+        if (tabRef.current !== "chat") setUnread((n) => n + 1);
+        // Pop-ups over the video, bottom left, also in fullscreen, unless the chat is in view or they're muted here
+        // (C-18.8): at most 3, for 6 s (a GIF 8 s).
+        if (chatShown || s.quiet.silenced(m.from)) return;
+        setPops((p) => [...p.filter((x) => x.id !== m.id).slice(-(MAX_POPS - 1)), m]);
+        setTimeout(() => setPops((p) => p.filter((x) => x.id !== m.id)), m.kind === "gif" ? 8000 : 6000);
       }),
     ];
     const onPlaying = () => setBlocked(false);
@@ -603,6 +616,14 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
             </div>
           )}
           {item && item.kind !== "youtube" && <SubtitleLayer cues={subCues} playback={playback} offset={subOffset} look={subLook} />}
+          <ChatPops
+            session={s}
+            pops={pops.filter((m) => !s.quiet.silenced(m.from))}
+            onOpen={() => {
+              setPops([]);
+              showTab("chat");
+            }}
+          />
           <div className="reactions-layer" aria-hidden="true">
             {floating.map((r) => (
               <div key={r.id} className="float-reaction" style={{ left: `${r.left}%` }}>
@@ -996,6 +1017,40 @@ function OffsetControl({ session: s, picture }: { session: ScreenSession; pictur
   );
 }
 
+/** Others' messages and GIFs over the video, bottom left (C-18.8); each can mute its sender's pop-ups here. */
+function ChatPops({ session: s, pops, onOpen }: { session: ScreenSession; pops: ChatMessage[]; onOpen: () => void }) {
+  if (pops.length === 0) return null;
+  return (
+    <div className="chat-pops" role="log" aria-label="New messages">
+      {pops.map((m) => {
+        const gif = m.kind === "gif" && m.gif && isGifLink(m.gif.url) ? m.gif : null;
+        return (
+          <div key={m.id} className={`chat-pop card ${gif ? "gif" : ""}`}>
+            <button className="chat-pop-body" onClick={onOpen} title="Open chat">
+              <strong>{m.name}</strong>
+              {gif ? (
+                <img src={gif.url} alt={gif.title ?? "GIF"} referrerPolicy="no-referrer" />
+              ) : (
+                <span className="chat-pop-text">{m.kind === "gif" ? "sent a GIF" : m.text}</span>
+              )}
+            </button>
+            {m.from && (
+              <button
+                className="btn small ghost chat-pop-mute"
+                onClick={() => s.quiet.set(m.from!, "mute")}
+                title={`Mute pop-ups from ${m.name} (their messages stay in the chat)`}
+                aria-label={`Mute pop-ups from ${m.name}`}
+              >
+                <Icon name="mute" size={16} />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 interface PictureProps {
   view: ViewSettings;
   perFile: boolean;
@@ -1358,8 +1413,12 @@ function Playlist({
                 </div>
                 <div className="row" style={{ gap: 2 }}>
                   {it.kind === "local" && (
-                    <button className="btn small ghost" title="Choose your copy" onClick={() => onPickFor(it)}>
-                      📁
+                    <button
+                      className="btn small ghost"
+                      title={m ? "Use a different file on this device for this item" : "Choose your copy of this file"}
+                      onClick={() => onPickFor(it)}
+                    >
+                      {m ? "Change copy…" : "Choose copy…"}
                     </button>
                   )}
                   {canReorder && i > 0 && (

@@ -1188,3 +1188,78 @@ button.link {
   align-items: center;
   gap: 10px;
 }
+
+/* ---- Chat pop-ups over the video (C-18.8) ---- */
+
+.chat-pops {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 7;
+  display: grid;
+  gap: 6px;
+  max-width: min(340px, calc(100% - 24px));
+  transition: translate 200ms ease;
+}
+.stage:fullscreen:not(.idle) .video-box .chat-pops {
+  translate: 0 -96px;
+}
+.chat-pop {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 6px 6px 10px;
+  background: rgb(10 12 24 / 0.82);
+  color: #e8eaf6;
+  box-shadow: var(--shadow);
+  animation: pop-in 160ms ease-out;
+}
+.chat-pop-body {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.chat-pop-body strong {
+  font-size: 0.8rem;
+}
+.chat-pop-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.chat-pop.gif img {
+  max-width: 180px;
+  max-height: 130px;
+  border-radius: 8px;
+  display: block;
+}
+.chat-pop-mute {
+  color: inherit;
+  opacity: 0.7;
+}
+.msg-actions {
+  margin-left: 8px;
+  display: none;
+  gap: 8px;
+}
+.msg:hover .msg-actions,
+.msg:focus-within .msg-actions {
+  display: inline-flex;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-pop {
+    animation: none;
+  }
+}

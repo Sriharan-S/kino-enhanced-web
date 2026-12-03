@@ -20,6 +20,7 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
   const lastAction = useRef(0);
 
   const muted = !!s.self?.muted;
+  const hiddenCount = s.chat.filter((m) => s.quiet.hidden(m.from)).length;
   const canSend = s.can(Permissions.ChatSend) && !muted;
   const canGif = s.can(Permissions.ChatGif) && !muted;
   const canReact = s.can(Permissions.ChatReact) && !muted;
@@ -72,9 +73,16 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
         aria-live="polite"
       >
         {s.chat.length === 0 && <p className="muted small">No messages yet. Say hello!</p>}
-        {s.chat.map((m) => (
-          <Message key={m.id} m={m} mine={m.from === s.self?.id} />
-        ))}
+        {s.chat
+          .filter((m) => !s.quiet.hidden(m.from))
+          .map((m) => (
+            <Message key={m.id} m={m} mine={m.from === s.self?.id} session={s} />
+          ))}
+        {hiddenCount > 0 && (
+          <p className="muted small">
+            {hiddenCount} message{hiddenCount > 1 ? "s" : ""} from people you hid. Show them again from the Viewers tab.
+          </p>
+        )}
       </div>
 
       <div className="reaction-bar" aria-label="Reactions">
@@ -149,7 +157,7 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
   );
 }
 
-function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
+function Message({ m, mine, session: s }: { m: ChatMessage; mine: boolean; session: ScreenSession }) {
   if (m.kind === "system") {
     return (
       <div className="msg system">
@@ -163,6 +171,26 @@ function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
     <div className={`msg ${mine ? "mine" : ""}`}>
       <div className="meta">
         <strong>{m.name}</strong> <span className="time">{clock(m.at)}</span>
+        {!mine && m.from && (
+          <span className="msg-actions">
+            {s.quiet.of(m.from) === null && (
+              <button
+                className="link small"
+                onClick={() => s.quiet.set(m.from!, "mute")}
+                title="No pop-ups from them; their messages stay here"
+              >
+                Mute pop-ups
+              </button>
+            )}
+            <button
+              className="link small"
+              onClick={() => s.quiet.set(m.from!, "hide")}
+              title="Hide their messages, GIFs and reactions on this device"
+            >
+              Hide
+            </button>
+          </span>
+        )}
       </div>
       {gif ? (
         <img

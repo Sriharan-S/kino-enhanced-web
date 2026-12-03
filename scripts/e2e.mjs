@@ -374,6 +374,12 @@ try {
     .textContent({ timeout: 10_000 })
     .catch(() => null);
   check(badge === "1", `viewer's Chat tab shows 1 unread (${badge})`);
+  // With the chat out of view, it also pops up over the video, bottom left (C-18.8).
+  const pop = await viewer
+    .locator(".chat-pop", { hasText: "hello from the host" })
+    .textContent({ timeout: 5000 })
+    .catch(() => null);
+  check(!!pop, `the message pops up over the viewer's video (${pop})`);
   await viewer.getByRole("button", { name: /^Chat/ }).click();
   const got = await viewer
     .locator(".msg .text", { hasText: "hello from the host" })
@@ -400,6 +406,7 @@ try {
       () => false,
     );
   check(gifShown, "a pasted GIF link arrives as a GIF");
+  check((await host.locator(".chat-pop").count()) === 0, "no pop-up while the chat is in view");
 
   // A reaction floats over everyone's video (C-18.3).
   await viewer.getByTitle("React 🎉").click();
@@ -427,6 +434,44 @@ try {
     );
   check(slow, 'going over the chat limit shows "Slow down a little" in the chat panel');
   await sleep(5500); // let the window pass before the next chat action
+
+  // Only for you (C-18.9, C-18.10): the host hides the viewer's chat, then shows it again from the viewers list; then
+  // mutes their pop-ups, and their messages still arrive in the chat.
+  const quietMenu = async (item) => {
+    await host.getByRole("button", { name: /^Viewers/ }).click();
+    await host.getByRole("button", { name: "Actions for Viewer" }).click();
+    await host.locator(".menu").getByRole("menuitem", { name: item }).click();
+  };
+  await quietMenu("Hide their chat");
+  check((await host.locator(".viewer", { hasText: "chat hidden" }).count()) === 1, "a hidden viewer is marked in the viewers list");
+  await viewer.getByLabel("Chat message").fill("you can't see this");
+  await viewer.getByLabel("Chat message").press("Enter");
+  await viewer.getByTitle("React 👏").click();
+  await sleep(1500);
+  check(
+    (await host.locator(".chat-pop").count()) === 0 && (await host.locator(".float-reaction", { hasText: "👏" }).count()) === 0,
+    "a hidden viewer's messages and reactions don't show",
+  );
+  await host.getByRole("button", { name: /^Chat/ }).click();
+  check(
+    (await host.locator(".msg .text", { hasText: "you can't see this" }).count()) === 0 &&
+      (await host.getByText("from people you hid").count()) === 1,
+    "the chat says messages are hidden, without them",
+  );
+  await quietMenu("Show their chat");
+  await host.getByRole("button", { name: /^Chat/ }).click();
+  check(
+    (await host.locator(".msg .text", { hasText: "you can't see this" }).count()) === 1,
+    "showing their chat again brings the messages back",
+  );
+  await quietMenu("Mute chat pop-ups");
+  await viewer.getByLabel("Chat message").fill("muted but here");
+  await viewer.getByLabel("Chat message").press("Enter");
+  await sleep(1500);
+  check((await host.locator(".chat-pop").count()) === 0, "a muted viewer's message doesn't pop up");
+  await host.getByRole("button", { name: /^Chat/ }).click();
+  check((await host.locator(".msg .text", { hasText: "muted but here" }).count()) === 1, "and is still in the chat");
+  await quietMenu("Unmute chat pop-ups");
 
   // GIF search with the user's own GIPHY key (C-18.4); only when a key is provided.
   if (process.env.KINO_GIPHY_KEY) {
@@ -555,6 +600,16 @@ try {
     .catch(() => null);
   check(/Matched 1 of 1 items/.test(matchedText ?? ""), `Match my files says how many matched (${matchedText})`);
   check((await viewer.locator(".side .list-item").count()) === 2, "matching adds nothing to the playlist");
+
+  // A matched item can still be given a different copy (the owner's report, 2026-12-03).
+  const myRow = viewer.locator(".side .list-item", { hasText: "Test Clip.webm" });
+  const [rc] = await Promise.all([viewer.waitForEvent("filechooser"), myRow.getByRole("button", { name: "Change copy…" }).click()]);
+  await rc.setFiles({ name: "another copy.webm", mimeType: "video/webm", buffer: video });
+  const repicked = await myRow
+    .getByText("another copy.webm")
+    .textContent({ timeout: 10_000 })
+    .catch(() => null);
+  check(!!repicked, `a matched item takes a different copy (${repicked ?? (await myRow.textContent())})`);
 
   // Formats (C-15.2, C-15.3): a file this browser can't play is named as such when it is offered, not at play time.
   // An MKV whose audio is DTS: the header is enough for the check.

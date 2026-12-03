@@ -1,6 +1,7 @@
 // A viewer's live session in one screen: connection with automatic reconnect, clock sync, and the sync engine loop.
 // Port of ScreenSession.cs. Single-threaded, so state is plain fields; the UI subscribes to `changed`.
 import type { DeviceIdentity } from "./identity";
+import { ChatQuiet } from "./quiet";
 import { type TheatreApi, TheatreError } from "./net";
 import {
   type ChatMessage,
@@ -128,6 +129,9 @@ export class ScreenSession {
   /** Set by the app when this viewer's file differs from the host's; reported as "mismatch". */
   fileMismatch = false;
 
+  /** Whose chat this device mutes (no pop-ups) or hides (C-18.9, C-18.10); never sent. */
+  readonly quiet = new ChatQuiet();
+
   /** Any state above changed. */
   readonly changed = new Emitter<void>();
   readonly itemChanged = new Emitter<Item | null>();
@@ -151,6 +155,7 @@ export class ScreenSession {
       settings,
     );
     this.engine.enabled = false;
+    this.quiet.on(() => this.changed.emit());
   }
 
   get isHost() {
@@ -189,6 +194,7 @@ export class ScreenSession {
       this.code = code;
       this.name = name;
       this.token = await this.identity.tokenFor(screenId);
+      this.quiet.useScreen(screenId);
       const welcome = await this.connect(password, claim);
       this.applyWelcome(welcome);
       await this.pingBurst(this.settings.burstSamples);

@@ -152,6 +152,16 @@ export function Viewers({
                   {v.isHost && <span className="badge host">host</span>}
                   {v.actingHost && <span className="badge host">acting host</span>}
                   {v.coHost != null && <span className="badge">co-host #{v.coHost}</span>}
+                  {s.quiet.of(v.id) === "mute" && (
+                    <span className="badge" title="You muted their chat pop-ups">
+                      pop-ups muted
+                    </span>
+                  )}
+                  {s.quiet.hidden(v.id) && (
+                    <span className="badge" title="You hid their chat">
+                      chat hidden
+                    </span>
+                  )}
                   {v.muted && (
                     <span className="badge" title="Chat-muted" aria-label="Chat-muted">
                       🔇
@@ -188,6 +198,11 @@ export function Viewers({
                   viewer={v}
                   actions={actions}
                   onRun={(a) => run(a, v)}
+                  quiet={s.quiet.of(v.id)}
+                  onQuiet={(q) => {
+                    setMenuFor(null);
+                    s.quiet.set(v.id, q);
+                  }}
                 />
               )}
             </div>
@@ -266,6 +281,9 @@ function ViewerMenu(props: {
   viewer: ViewerInfo;
   actions: ViewerAction[];
   onRun: (a: ViewerAction) => void;
+  /** This device's choice for their chat (C-18.9, C-18.10); undefined for rows where it doesn't apply. */
+  quiet?: "mute" | "hide" | null;
+  onQuiet?: (q: "mute" | "hide" | null) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { open, onToggle } = props;
@@ -297,7 +315,19 @@ function ViewerMenu(props: {
       </button>
       {open && (
         <div className="menu card" role="menu">
-          {props.actions.length === 0 && <div className="menu-note">No actions available</div>}
+          {props.onQuiet && (
+            <>
+              <div className="menu-head">Only for you</div>
+              <button role="menuitem" className="menu-item" onClick={() => props.onQuiet!(props.quiet === "mute" ? null : "mute")}>
+                {props.quiet === "mute" ? "Unmute chat pop-ups" : "Mute chat pop-ups"}
+              </button>
+              <button role="menuitem" className="menu-item" onClick={() => props.onQuiet!(props.quiet === "hide" ? null : "hide")}>
+                {props.quiet === "hide" ? "Show their chat" : "Hide their chat"}
+              </button>
+              {props.actions.length > 0 && <div className="menu-head">Screen</div>}
+            </>
+          )}
+          {props.actions.length === 0 && !props.onQuiet && <div className="menu-note">No actions available</div>}
           {plain.map((a) => (
             <button
               key={a.kind}
