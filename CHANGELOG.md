@@ -16,6 +16,11 @@ About (lobby footer) and in `/version.json`.
   - Reactions rise from above the fullscreen bar while it shows; at most 3 notices at once.
   - After a failed reconnect the lobby says so in a sentence instead of the raw reason.
   - A viewer status from a newer theatre shows as "in sync" instead of breaking the viewers list.
+  - Notices at the bottom of the video stack instead of overlapping (resume offer, format warning, length mismatch).
+  - In fullscreen the bars stay while the Subtitles panel is open; the Subtitles and YouTube-controls buttons show
+    when they are on.
+  - Lobby: clicking a listed screen that can't be looked up says why; "Automatic" in Create waits for the theatre
+    checks instead of picking the first theatre, which may be down.
 - **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured
   again fully at once instead of being nudged by the slower samples.
 - **Show sync details** (Picture and sound): turn the drift and speed numbers under the video off or on; remembered on

@@ -446,9 +446,25 @@ button.link:hover {
   align-items: center;
   z-index: 5;
 }
-.banner.bottom {
-  top: auto;
+/* Bottom notices stack in one column (the resume offer, a format warning, a length mismatch…). */
+.bottom-banners {
+  position: absolute;
+  left: 50%;
   bottom: 12px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  z-index: 5;
+}
+.bottom-banners:empty {
+  display: none;
+}
+.bottom-banners .banner.bottom {
+  position: static;
+  transform: none;
+  max-width: 100%;
 }
 /* Bottom right of the video: notices, then chat pop-ups (C-18.8). */
 .corner-stack {
@@ -515,13 +531,14 @@ button.link:hover {
 }
 /* While the bars show, notices, the ready prompt and toasts move clear of them. */
 .stage:fullscreen .video-box .banner,
+.stage:fullscreen .video-box .bottom-banners,
 .stage:fullscreen .video-box .corner-stack {
   transition: translate 200ms ease;
 }
 .stage:fullscreen:not(.idle) .video-box .banner:not(.bottom) {
   translate: 0 56px;
 }
-.stage:fullscreen:not(.idle) .video-box .banner.bottom,
+.stage:fullscreen:not(.idle) .video-box .bottom-banners,
 .stage:fullscreen:not(.idle) .video-box .corner-stack {
   translate: 0 -96px;
 }
@@ -923,6 +940,8 @@ fieldset.plain {
 .offset {
   position: relative;
 }
+/* A control bar toggle that is on (Picture and sound changed, subtitles showing, YouTube's controls). */
+.controls .btn.icon.on,
 .offset .btn.on {
   color: var(--accent);
 }

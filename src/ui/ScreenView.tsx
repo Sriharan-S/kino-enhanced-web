@@ -318,7 +318,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   const nearbySub = item && item.kind === "local" ? controller.subtitleFor(item) : null;
 
   // Fullscreen controls (C-12.13): the bars lie over the picture and fade after 3 s without input while playing, and
-  // the pointer hides with them. They stay while the pointer is on them, while the offset pop-up is open, and while
+  // the pointer hides with them. They stay while the pointer is on them, while Picture and sound or Subtitles is open, and while
   // paused (checked again every second).
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointerOnBars = useRef(false);
@@ -330,7 +330,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
       idleTimer.current = null;
       if (!stage || document.fullscreenElement !== stage) return; // windowed: the bars always show
       const playing = s.engine.anchor?.state === "playing";
-      const busy = pointerOnBars.current || !!stage.querySelector(".offset-pop");
+      const busy = pointerOnBars.current || !!stage.querySelector(".offset-pop, .subs-pop"); // a panel open on the bar
       if (playing && !busy) setIdle(true);
       else idleTimer.current = setTimeout(check, 1000);
     };
@@ -606,31 +606,34 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
             </div>
           ) : null}
 
-          {controller.notice && <div className="banner bottom">{controller.notice}</div>}
-          {resume.offer !== null && !controller.error && (
-            <div className="banner bottom resume-offer" role="status">
-              <span>You were at {formatTime(resume.offer)} last time.</span>
-              <button className="btn small primary" onClick={resume.accept}>
-                Resume from {formatTime(resume.offer)}
-              </button>
-              <button className="btn small ghost" onClick={resume.dismiss} aria-label="Dismiss">
-                ✕
-              </button>
-            </div>
-          )}
-          {!controller.error && (controller.formatWarning ?? controller.currentFormatProblem) && (
-            <div className="banner bottom format-warning" role="status">
-              <span>⚠ {controller.formatWarning ?? controller.currentFormatProblem}</span>
-              <button className="btn small ghost" onClick={() => controller.dismissFormatWarning()} aria-label="Dismiss">
-                ✕
-              </button>
-            </div>
-          )}
-          {s.fileMismatch && !controller.error && (
-            <div className="banner bottom" style={{ borderColor: "var(--warn)" }}>
-              ⚠ Your file's length differs from the host's; it may not line up.
-            </div>
-          )}
+          {/* Bottom of the video: one column, so several notices stack instead of overlapping. */}
+          <div className="bottom-banners">
+            {controller.notice && <div className="banner bottom">{controller.notice}</div>}
+            {resume.offer !== null && !controller.error && (
+              <div className="banner bottom resume-offer" role="status">
+                <span>You were at {formatTime(resume.offer)} last time.</span>
+                <button className="btn small primary" onClick={resume.accept}>
+                  Resume from {formatTime(resume.offer)}
+                </button>
+                <button className="btn small ghost" onClick={resume.dismiss} aria-label="Dismiss">
+                  ✕
+                </button>
+              </div>
+            )}
+            {!controller.error && (controller.formatWarning ?? controller.currentFormatProblem) && (
+              <div className="banner bottom format-warning" role="status">
+                <span>⚠ {controller.formatWarning ?? controller.currentFormatProblem}</span>
+                <button className="btn small ghost" onClick={() => controller.dismissFormatWarning()} aria-label="Dismiss">
+                  ✕
+                </button>
+              </div>
+            )}
+            {s.fileMismatch && !controller.error && (
+              <div className="banner bottom" style={{ borderColor: "var(--warn)" }}>
+                ⚠ Your file's length differs from the host's; it may not line up.
+              </div>
+            )}
+          </div>
           {dragging && (
             <div className="overlay drop">
               <h3>

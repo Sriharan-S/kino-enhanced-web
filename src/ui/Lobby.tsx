@@ -57,7 +57,11 @@ export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, m
     const api = network?.api(theatreId);
     if (!api) return;
     // The lobby already tells us enough to skip a resolve round trip, except the internal screen id.
-    void api.resolve(s.code).then((r) => (r ? onJoin(api, r) : void refresh()));
+    // If that fails (offline, the theatre down), the code box's path tries every theatre and says what went wrong.
+    void api.resolve(s.code).then(
+      (r) => (r ? onJoin(api, r) : void refresh()),
+      () => onJoinCode(s.code),
+    );
   };
 
   return (
@@ -254,7 +258,9 @@ function CreateDialog({
   const probed = probes.length === network.theatres.length;
   const noneUsable = probed && !fastest;
   const chosen = theatreId ? probes.find((x) => x.theatre.id === theatreId) : undefined;
-  const ok = name.trim().length > 0 && (!priv || password.length > 0) && !noneUsable && !(chosen && probeProblem(chosen));
+  // "Automatic" waits for the probes: before them it would fall back to the first theatre, which may be down.
+  const choosing = !theatreId && !fastest && !probed;
+  const ok = name.trim().length > 0 && (!priv || password.length > 0) && !noneUsable && !choosing && !(chosen && probeProblem(chosen));
 
   return (
     <Dialog title="Create a screen" onClose={onCancel}>
@@ -327,7 +333,7 @@ function CreateDialog({
             Cancel
           </button>
           <button className="btn primary" disabled={!ok}>
-            Create
+            {choosing ? "Checking theatres…" : "Create"}
           </button>
         </div>
       </form>
