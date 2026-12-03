@@ -191,6 +191,21 @@ try {
   );
   await viewer.getByRole("button", { name: "Reset", exact: true }).click();
 
+  // Sync details (C-20.8): off hides the drift and speed numbers (and "In sync" itself); remembered on this device.
+  await viewer.getByLabel(/Show sync details/).uncheck();
+  await sleep(600);
+  const quiet =
+    (await viewer
+      .locator(".sync-readout")
+      .first()
+      .textContent({ timeout: 500 })
+      .catch(() => "")) ?? "";
+  check(!/ ms|%/.test(quiet), `sync details off: no numbers in the readout ("${quiet}")`);
+  check((await viewer.evaluate(() => localStorage.getItem("kino.syncDetails"))) === "0", "sync details choice remembered");
+  await viewer.getByLabel(/Show sync details/).check();
+  await sleep(600);
+  check(/ ms/.test((await viewer.locator(".sync-readout").first().textContent()) ?? ""), "sync details on: drift shown again");
+
   // Picture settings (C-16.1 to C-16.3, C-16.6): Fill covers the box; it is remembered on this device; Reset undoes it.
   await viewer.getByLabel("Fit", { exact: true }).selectOption("fill");
   await sleep(300);

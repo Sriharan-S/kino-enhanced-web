@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 200 · 🟨 26 · ⬜ 70 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 200 · 🟨 27 · ⬜ 69 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -469,7 +469,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-20.4 | Update notice | C-20.4 | ✅ | `core/version.ts` (`watchForUpdates`), `vite.config.ts` (`version.json`), `ui/App.tsx` | Every 10 min and when the tab is shown, `/version.json` (no-store) is compared with the built-in commit; a bar offers Reload or Later and never reloads by itself; in a screen the reload rejoins it. Unit, e2e |
 | WEB-20.6 | Bundled theatre list matches `servers.json` | C-20.6 | ✅ | `core/net.ts:23-26` | Aurora and Nova |
 | WEB-20.7 | About: version, licence, credits, privacy | C-20.7 | ✅ | `ui/About.tsx` | From the lobby footer: version, deployed commit (linked) and build date, GPL-3.0-or-later, source, changelog, credits, what stays on the device and what is shared. e2e |
-| WEB-20.8 | Production defaults: only media, controls and interactions on by default | C-20.8 | ⬜ |  | The sync readout and drift numbers off by default; at the final production deployment |
+| WEB-20.8 | Production defaults: only media, controls and interactions on by default | C-20.8 | 🟨 | `core/release.ts` (`PRODUCTION_DEFAULTS`), `ui/ScreenView.tsx` | Ready: "Show sync details" (Picture and sound) shows or hides the drift and speed numbers (off also hides "In sync"; other states still show), remembered on this device; until chosen, the release decides. `PRODUCTION_DEFAULTS` stays false until the final production deployment, so nothing changes yet. Unit-tested; browser test turns it off and on |
 | WEB-20.P1 | Hosting: `kino-web` static-assets Worker, SPA fallback | Platform-only (C-20.1) | ✅ | `wrangler.jsonc` | Free plan; `/join` links on the directory offer it |
 | WEB-20.P2 | Content-Security-Policy and security headers | Platform-only | ✅ | `public/_headers` | `default-src 'self'`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`; must change for WEB-14.P1 |
 | WEB-20.P3 | Cache policy: hashed assets immutable for a year | Platform-only | ✅ | `public/_headers` |  |

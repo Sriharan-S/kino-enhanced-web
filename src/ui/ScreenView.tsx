@@ -34,6 +34,7 @@ import {
   type ViewSettings,
 } from "../core/view";
 import { MIN_RESUME_S, mediaKey, resumePosition, SAVE_EVERY_MS, savePosition } from "../core/resume";
+import { SYNC_DETAILS_KEY, syncDetailsShown } from "../core/release";
 
 interface Props {
   session: ScreenSession;
@@ -774,6 +775,13 @@ function Controls(props: {
   const pos = playback.position ?? (anchor ? expectedAt(anchor, s.clock.theatreNowMs) : 0);
   const st = s.engine.status;
   const driftMs = Math.round(st.drift * 1000);
+  // The drift and speed numbers are for diagnosis (C-20.8): on or off in Picture and sound.
+  const [details, setDetails] = useState(() => syncDetailsShown(load(SYNC_DETAILS_KEY)));
+  const showDetails = (on: boolean) => {
+    setDetails(on);
+    store(SYNC_DETAILS_KEY, on ? "1" : "0");
+  };
+  const quietInSync = !details && (st.zone === "inSync" || st.zone === "host");
   const index = s.playlist.findIndex((i) => i.id === s.currentItem?.id);
   const muted = v.muted || v.volume === 0;
   const commit = () => {
@@ -895,11 +903,13 @@ function Controls(props: {
           }}
           aria-label="Volume"
         />
-        <span className="sync-readout" title="Sync status: drift from the shared timeline and current speed">
-          {zoneText(st.zone, st.drift)}
-          {["inSync", "correcting", "host", "settling"].includes(st.zone) ? ` · ${driftMs >= 0 ? "+" : ""}${driftMs} ms` : ""}
-          {st.rate !== 1 ? ` · ${(st.rate * 100).toFixed(1)}%` : ""}
-        </span>
+        {!quietInSync && (
+          <span className="sync-readout" title={details ? "Sync status: drift from the shared timeline and current speed" : "Sync status"}>
+            {zoneText(st.zone, st.drift)}
+            {details && ["inSync", "correcting", "host", "settling"].includes(st.zone) ? ` · ${driftMs >= 0 ? "+" : ""}${driftMs} ms` : ""}
+            {details && st.rate !== 1 ? ` · ${(st.rate * 100).toFixed(1)}%` : ""}
+          </span>
+        )}
         <span className="spacer" />
         {playback.usingYouTube ? (
           <button
@@ -942,7 +952,7 @@ function Controls(props: {
         <button className="btn icon ghost" onClick={props.onPlaylist} title="Open playlist" aria-label="Open playlist">
           <Icon name="playlist" />
         </button>
-        <OffsetControl session={s} picture={props.picture} />
+        <OffsetControl session={s} picture={props.picture} details={details} onDetails={showDetails} />
         <button className="btn icon ghost" onClick={props.onFullscreen} title="Fullscreen (F)" aria-label="Fullscreen">
           <Icon name={document.fullscreenElement ? "exitFullScreen" : "fullScreen"} />
         </button>
@@ -960,7 +970,18 @@ export function savedOffset(): number {
 }
 
 /** Personal sync offset (C-11.20): local only, never sent; positive plays later (for Bluetooth delay). */
-function OffsetControl({ session: s, picture }: { session: ScreenSession; picture: PictureProps | null }) {
+function OffsetControl({
+  session: s,
+  picture,
+  details,
+  onDetails,
+}: {
+  session: ScreenSession;
+  picture: PictureProps | null;
+  /** The sync readout's drift and speed numbers (C-20.8). */
+  details: boolean;
+  onDetails: (on: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [ms, setMs] = useState(s.engine.personalOffsetMs);
   const apply = (v: number) => {
@@ -1002,6 +1023,9 @@ function OffsetControl({ session: s, picture }: { session: ScreenSession; pictur
             aria-label="Offset in milliseconds"
           />
           <p className="muted small">Only for you, never sent. Plus plays later (for example to match Bluetooth headphones).</p>
+          <label className="check">
+            <input type="checkbox" checked={details} onChange={(e) => onDetails(e.target.checked)} /> Show sync details (drift and speed)
+          </label>
           <div className="row">
             <button className="btn small" onClick={() => apply(ms - 50)}>
               −50
