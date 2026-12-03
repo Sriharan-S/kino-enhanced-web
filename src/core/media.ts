@@ -37,7 +37,6 @@ export function compare(hostItem: Item, file: LocalFile): MatchKind {
   return durationMatches(hostItem.duration, file.duration) ? (nameOk ? "match" : "likelyMatch") : "mismatch";
 }
 
-/** Maps local items to candidate files: duration first, then name; each file used once; existing mappings kept. */
 /**
  * Files already on the playlist, so adding them again would duplicate an item: those mapped to an item of the same
  * name. A file that matches only by length is added (another episode can be as long as one with no copy here; a
@@ -53,6 +52,7 @@ export function alreadyOnPlaylist(items: Item[], mapping: Map<string, LocalFile>
   return keys;
 }
 
+/** Maps local items to candidate files: duration first, then name; each file used once; existing mappings kept. */
 export function autoMap(items: Item[], candidates: LocalFile[], existing: Map<string, LocalFile> = new Map()): Map<string, LocalFile> {
   const map = new Map<string, LocalFile>();
   const used = new Set<string>();
