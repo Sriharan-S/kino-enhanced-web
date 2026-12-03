@@ -1234,15 +1234,20 @@ function useWakeLock(playing: boolean) {
     const wl = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<Lock> } }).wakeLock;
     if (!wl || !playing) return;
     let lock: Lock | null = null;
+    let requesting = false;
     let live = true;
     const acquire = () => {
-      if (lock || document.visibilityState !== "visible") return;
+      if (lock || requesting || document.visibilityState !== "visible") return;
+      requesting = true;
       wl.request("screen").then(
         (l) => {
-          if (live) lock = l;
+          requesting = false;
+          if (live && !lock) lock = l;
           else void l.release();
         },
-        () => {}, // refused (power saving, or no permission): the display may sleep
+        () => {
+          requesting = false; // refused (power saving, or no permission): the display may sleep
+        },
       );
     };
     const onVisibility = () => {

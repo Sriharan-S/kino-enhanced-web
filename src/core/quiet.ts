@@ -43,6 +43,13 @@ export class ChatQuiet {
     this.emit();
   }
 
+  /** Shows everyone hidden here again (they may have left, so their row isn't in the viewers list). */
+  showAllHidden() {
+    for (const [id, q] of [...this.map]) if (q === "hide") this.map.delete(id);
+    if (this.key) store(this.key, this.map.size ? JSON.stringify(Object.fromEntries(this.map)) : null);
+    this.emit();
+  }
+
   on(l: () => void) {
     this.listeners.add(l);
     return () => void this.listeners.delete(l);

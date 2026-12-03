@@ -29,6 +29,8 @@ export const readerFor =
 
 /** The most of a file read to find its tracks: `moov` can be large in long films, but not this large. */
 const MAX_HEADER = 16 * 1024 * 1024;
+/** Top-level MP4 boxes looked at before giving up on finding `moov` (real files have a handful). */
+const MAX_TOP_BOXES = 10_000;
 
 const ascii = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
 const u32 = (b: Uint8Array, at: number) => ((b[at]! << 24) | (b[at + 1]! << 16) | (b[at + 2]! << 8) | b[at + 3]!) >>> 0;
@@ -89,18 +91,21 @@ async function probeMp4(read: ReadAt, size: number, head: Uint8Array): Promise<M
   const container: Container = ascii(head, 4, 4) === "ftyp" && ascii(head, 8, 4) === "qt  " ? "mov" : "mp4";
   // Walk the top-level boxes to `moov`; it may come after `mdat`, at the end of the file.
   let at = 0;
-  while (at + 8 <= size) {
+  for (let n = 0; n < MAX_TOP_BOXES && at + 8 <= size; n++) {
     const h = await read(at, 16);
     if (h.length < 8) break;
     let len = u32(h, 0);
+    let headLen = 8;
     const type = ascii(h, 4, 4);
-    if (len === 1 && h.length >= 16) len = u32(h, 8) * 2 ** 32 + u32(h, 12);
-    else if (len === 0) len = size - at;
-    if (len < 8) break;
+    if (len === 1 && h.length >= 16) {
+      len = u32(h, 8) * 2 ** 32 + u32(h, 12);
+      headLen = 16;
+    } else if (len === 0) len = size - at;
+    if (len < headLen) break;
     if (type === "moov") {
       if (len > MAX_HEADER) break;
       const moov = await read(at, len);
-      return { container, ...mp4Tracks(moov) };
+      return { container, ...mp4Tracks(moov, headLen) };
     }
     at += len;
   }
@@ -128,10 +133,10 @@ const child = (b: Uint8Array, start: number, end: number, type: string) => {
   return null;
 };
 
-function mp4Tracks(moov: Uint8Array): { video: Codec[]; audio: Codec[] } {
+function mp4Tracks(moov: Uint8Array, headLen = 8): { video: Codec[]; audio: Codec[] } {
   const video: Codec[] = [];
   const audio: Codec[] = [];
-  for (const [type, s, e] of boxes(moov, 8, moov.length)) {
+  for (const [type, s, e] of boxes(moov, headLen, moov.length)) {
     if (type !== "trak") continue;
     const mdia = child(moov, s, e, "mdia");
     if (!mdia) continue;

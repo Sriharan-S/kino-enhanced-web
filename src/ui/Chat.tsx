@@ -80,7 +80,10 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
           ))}
         {hiddenCount > 0 && (
           <p className="muted small">
-            {hiddenCount} message{hiddenCount > 1 ? "s" : ""} from people you hid. Show them again from the Viewers tab.
+            {hiddenCount} message{hiddenCount > 1 ? "s" : ""} from people you hid.{" "}
+            <button className="link small" onClick={() => s.quiet.showAllHidden()}>
+              Show them
+            </button>
           </p>
         )}
       </div>

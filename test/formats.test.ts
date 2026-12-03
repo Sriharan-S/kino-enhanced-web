@@ -77,6 +77,25 @@ describe("reading a file's tracks", () => {
     expect(info.audio.map((c) => c.name)).toEqual(["AC-3 (Dolby Digital)", "AAC"]);
   });
 
+  it("reads a moov with a 64-bit size", async () => {
+    const inner = trak("vide", box("av01", zeros(70)));
+    const moov64 = bytes(be32(1), "moov", be32(0), be32(16 + inner.length), inner);
+    const info = await probe(bytes(box("ftyp", bytes("isom", zeros(4))), moov64));
+    expect(info.video.map((c) => c.name)).toEqual(["AV1"]);
+  });
+
+  it("gives up on a file of endless tiny boxes", async () => {
+    const n = 20_000;
+    const file = new Uint8Array(16 + 8 * n);
+    file.set(box("ftyp", bytes("isom", zeros(4))), 0);
+    for (let i = 0; i < n; i++) file.set([0, 0, 0, 8, 102, 114, 101, 101], 16 + i * 8); // "free" boxes
+    let reads = 0;
+    const counting: ReadAt = async (offset, length) => (reads++, file.slice(offset, offset + length));
+    const info = await probeMedia(counting, file.length);
+    expect(info).toEqual({ container: "mp4", video: [], audio: [] });
+    expect(reads).toBeLessThanOrEqual(10_001 + 1); // the head, then at most 10 000 boxes
+  });
+
   it("tells MOV from MP4", async () => {
     const info = await probe(bytes(box("ftyp", bytes("qt  ", zeros(4))), box("moov", trak("vide", box("avc1", zeros(70))))));
     expect(info.container).toBe("mov");

@@ -40,4 +40,14 @@ describe("quieting someone's chat", () => {
     expect(data.has("kino.quiet.s1")).toBe(false);
     expect(calls).toBe(2);
   });
+
+  it("shows everyone hidden again at once, keeping mutes", () => {
+    const q = new ChatQuiet();
+    q.useScreen("s1");
+    q.set("bob", "hide");
+    q.set("eve", "hide");
+    q.set("amy", "mute");
+    q.showAllHidden();
+    expect([q.of("bob"), q.of("eve"), q.of("amy")]).toEqual([null, null, "mute"]);
+  });
 });

@@ -59,6 +59,7 @@ export class YouTubePlayback implements Playback {
   private player: YTPlayer = null;
   private pending: YTPlayer = null;
   private init: Promise<void> | null = null;
+  private disposed = false;
   private poll: ReturnType<typeof setInterval> | null = null;
   private state = UNSTARTED;
   private time = 0;
@@ -90,6 +91,7 @@ export class YouTubePlayback implements Playback {
     this.init ??= loadApi().then(
       (YT) =>
         new Promise<void>((resolve) => {
+          if (this.disposed) return; // left the screen while the API was loading
           // Its methods exist only once it is ready: until then it is held apart, so calls wait for load() instead.
           const made: YTPlayer = new YT.Player(this.frameHost, {
             width: "100%",
@@ -259,6 +261,7 @@ export class YouTubePlayback implements Playback {
   setSpeed(): void {}
 
   dispose() {
+    this.disposed = true;
     if (this.poll) clearInterval(this.poll);
     if (this.blockedTimer) clearTimeout(this.blockedTimer);
     this.player?.destroy?.();

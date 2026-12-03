@@ -77,6 +77,7 @@ export class MediaController {
   error: string | null = null;
   /** Why files just added or chosen may not play in this browser (C-15.3); stays until dismissed. */
   formatWarning: string | null = null;
+  private formatWarningKeys: string[] = [];
   /** What each file read so far can't do here, by file key (null: it should play). */
   private formatProblems = new Map<string, string | null>();
   private dismissedFormat = new Set<string>();
@@ -352,6 +353,7 @@ export class MediaController {
       const why = this.formatProblems.get(first.key)!;
       this.formatWarning =
         offered.length === 1 ? why : `${troubled.length} of these files may not play in this browser. ${first.name}: ${why}`;
+      this.formatWarningKeys = troubled.map((f) => f.key);
     }
     const s = this.session;
     if (addToPlaylist && s.can(Permissions.PlaylistAdd)) {
@@ -418,8 +420,11 @@ export class MediaController {
   dismissFormatWarning() {
     const item = this.session.currentItem;
     const f = item?.kind === "local" ? this.mapping.get(item.id) : undefined;
-    if (f && (!this.formatWarning || this.formatWarning === this.formatProblems.get(f.key))) this.dismissedFormat.add(f.key);
+    // The warning shown: the batch one (about the files it named), or else the current file's own.
+    if (this.formatWarning) for (const k of this.formatWarningKeys) this.dismissedFormat.add(k);
+    else if (f) this.dismissedFormat.add(f.key);
     this.formatWarning = null;
+    this.formatWarningKeys = [];
     this.onChange();
   }
 
