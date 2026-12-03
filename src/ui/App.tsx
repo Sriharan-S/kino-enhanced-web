@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeviceIdentity } from "../core/identity";
 import { normaliseCode, parseInvite } from "../core/media";
-import { load, loadTheatres, type TheatreApi, type TheatreEntry, TheatreError, TheatreNetwork, store } from "../core/net";
+import { load, loadTheatres, storageWorks, type TheatreApi, type TheatreEntry, TheatreError, TheatreNetwork, store } from "../core/net";
 import type { CreateScreenRequest, ResolveResponse } from "../core/protocol";
 import { ScreenSession } from "../core/session";
 import { Html5Playback } from "../player/html5";
 import { PlaybackSwitch } from "../player/switch";
 import { YouTubePlayback } from "../player/youtube";
+import { TabPresence } from "../core/tabs";
+import { watchForUpdates } from "../core/version";
+import { AboutDialog } from "./About";
 import { describeError, Dialog } from "./common";
 import { Lobby } from "./Lobby";
 import { ScreenView } from "./ScreenView";
@@ -14,6 +17,10 @@ import { ScreenView } from "./ScreenView";
 const NAME_KEY = "kino.name";
 const MEMBER_KEY = "kino.member";
 const profile = new URLSearchParams(location.search).get("profile") ?? "default";
+const tabs = new TabPresence(profile);
+const STORAGE_BLOCKED =
+  "This browser is blocking storage for this site, so Kino can't remember you: you'll join as a new viewer each time, " +
+  "and your name and settings won't be kept. Allow site data for this site to fix it.";
 
 /** Screens this browser has joined before: the theatre remembers members, so no password is needed again. */
 function isMember(screenId: string) {
@@ -35,6 +42,7 @@ function rememberMember(screenId: string) {
 type Pending =
   | { kind: "name"; then: (name: string) => void }
   | { kind: "password"; api: TheatreApi; screen: ResolveResponse; error: string | null }
+  | { kind: "otherTab"; screen: string; then: () => void }
   | null;
 
 export function App() {
@@ -43,7 +51,9 @@ export function App() {
   const [name, setName] = useState(() => load(NAME_KEY) ?? "");
   const [session, setSession] = useState<{ s: ScreenSession; theatre: TheatreEntry } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(() => (storageWorks() ? null : STORAGE_BLOCKED));
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const video = useMemo(() => {
     const v = document.createElement("video");
@@ -75,10 +85,32 @@ export function App() {
     })();
   }, []);
 
+  // A newer build was deployed while this page is open (C-20.4): offer a reload, never do it unasked.
+  useEffect(() => watchForUpdates(() => setUpdateReady(true)), []);
+
+  // This tab's screen, for other tabs that are about to join one (WEB-3.P1).
+  useEffect(() => {
+    if (!session) return;
+    const { s } = session;
+    const sync = () => tabs.setScreen(s.screen?.name ?? s.code ?? "a screen");
+    sync();
+    const off = s.changed.on(sync);
+    return () => {
+      off();
+      tabs.setScreen(null);
+    };
+  }, [session]);
+
   const withName = useCallback(
     (then: (n: string) => void) => {
-      if (name.trim()) then(name.trim());
-      else setPending({ kind: "name", then });
+      const go = (n: string) =>
+        // One profile is one device: joining here would take the seat of another tab that is in a screen.
+        void tabs.otherTabScreen().then((other) => {
+          if (other) setPending({ kind: "otherTab", screen: other, then: () => then(n) });
+          else then(n);
+        });
+      if (name.trim()) go(name.trim());
+      else setPending({ kind: "name", then: go });
     },
     [name],
   );
@@ -200,11 +232,19 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, [joinCode, session]);
 
-  // Closing the tab frees the seat at once.
+  // Closing the tab frees the seat at once. A page the browser kept and brings back (back/forward cache) starts again,
+  // and the address rejoins the screen it was in (WEB-5.P1).
   useEffect(() => {
     const onHide = () => session?.s.dispose();
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted && session) location.reload();
+    };
     window.addEventListener("pagehide", onHide);
-    return () => window.removeEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+    };
   }, [session]);
 
   const saveName = (n: string) => {
@@ -233,7 +273,55 @@ export function App() {
           onCreate={create}
           message={message}
           onDismissMessage={() => setMessage(null)}
+          onAbout={() => setAboutOpen(true)}
         />
+      )}
+
+      {updateReady && (
+        <div className="update-bar card" role="status">
+          <span>A new version of Kino is out.</span>
+          <button
+            className="btn small primary"
+            onClick={() => {
+              session?.s.dispose(); // the address rejoins the screen after the reload
+              location.reload();
+            }}
+          >
+            Reload
+          </button>
+          <button className="btn small ghost" onClick={() => setUpdateReady(false)}>
+            Later
+          </button>
+        </div>
+      )}
+
+      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
+
+      {pending?.kind === "otherTab" && (
+        <Dialog title="Kino is open in another tab" onClose={() => setPending(null)}>
+          <p>
+            Another tab of this browser is in <strong>{pending.screen}</strong>. This browser counts as one viewer, so joining here takes
+            that tab out of it.
+          </p>
+          <p className="muted small">
+            To be a second viewer from this browser, open Kino with <span className="mono">?profile=2</span> at the end of the address.
+          </p>
+          <div className="actions">
+            <button className="btn" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+            <button
+              className="btn primary"
+              onClick={() => {
+                const then = pending.then;
+                setPending(null);
+                then();
+              }}
+            >
+              Use this tab
+            </button>
+          </div>
+        </Dialog>
       )}
 
       {busy && (

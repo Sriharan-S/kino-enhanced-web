@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 188 · 🟨 25 · ⬜ 79 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 194 · 🟨 25 · ⬜ 73 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -147,7 +147,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-0.7 | Lint, format and test tooling | C-0.7 | 🟨 | `package.json` scripts, `.prettierrc.json` | Typecheck, Prettier, Vitest; no linter (WEB-0.P1) |
 | WEB-0.8 | CI on every push and pull request | C-0.8 | ✅ | `.github/workflows/ci.yml` | Typecheck, format, unit, build; then live and e2e against `wrangler dev` from the main repo |
 | WEB-0.9 | Roadmaps: this file and one per platform repo | C-0.9 | ✅ | this file |  |
-| WEB-0.11 | Changelog per released client | C-0.11 | ⬜ |  | No `CHANGELOG.md` |
+| WEB-0.11 | Changelog per released client | C-0.11 | ✅ | `CHANGELOG.md` | An entry per production deployment that changes behaviour; About links it. No release notes (the web has no releases) |
 | WEB-0.P1 | Linter: ESLint with the React hooks rules, in `npm run check` and CI | Platform-only (C-0.7) | ⬜ | `package.json` | The old checklist (18.1) said "lint"; only typecheck and Prettier exist |
 
 ## WEB-2. Protocol and contract tests
@@ -171,8 +171,8 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-3.7 | Automatic reconnect after a network drop | C-3.7 | ✅ | `core/session.ts` (`reconnectLoop`) | Delays 300 ms, 1 s, 2 s, 3 s, 5 s for 60 s; asks `/resolve` to tell a closed screen from a network failure; full 8-sample clock burst after the reconnect. Live test: `reconnects silently after a network drop` |
 | WEB-3.8 | One live session per viewer | C-3.8 | ✅ | `core/session.ts:265-267` | "You joined this screen from another tab or device" |
 | WEB-3.9 | Profiles: separate identities on one device | C-3.9 | ✅ | `ui/App.tsx:14`, `core/identity.ts:15` | `?profile=<name>`; UI: manual |
-| WEB-3.P1 | Warn before a second tab of the same profile replaces the first | Platform-only | ⬜ |  | `BroadcastChannel`; offer "Use this tab instead" or a new profile |
-| WEB-3.P2 | Blocked storage: say that identity won't persist | Platform-only | ⬜ | `core/net.ts:346-361` | `load` and `store` swallow errors, so a new device secret is made on every load |
+| WEB-3.P1 | Warn before a second tab of the same profile replaces the first | Platform-only | ✅ | `core/tabs.ts`, `ui/App.tsx` (`withName`, `otherTab`) | `BroadcastChannel` per profile: before joining or creating, other tabs in a screen answer within 200 ms; "Use this tab" or Cancel, and how to use `?profile=`. e2e (a second page in the host's browser) |
+| WEB-3.P2 | Blocked storage: say that identity won't persist | Platform-only | ✅ | `core/net.ts` (`storageWorks`), `ui/App.tsx` | The lobby says so at start (a new viewer each time, nothing kept). Checked by code review on 2026-12-03, not by hand; no test |
 
 ## WEB-4. Theatre discovery and lobby
 
@@ -218,7 +218,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-5.13 | Close the screen | C-5.13 | ✅ | `ui/Settings.tsx` | See WEB-5.13.1 and WEB-5.13.2; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-5.13.1 | Host closes, with confirmation | C-5.13.1 | ✅ | `ui/Settings.tsx` | "Close screen…" for the host only (not the acting host); asks "Close the screen for everyone?". browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-5.13.2 | Everyone else returns to the lobby with the reason | C-5.13.2 | ✅ | `ui/App.tsx`, `core/session.ts` (`finalMessage`) | Live test; shows the theatre's own reason ("The host closed the screen."); browser test |
-| WEB-5.P1 | Back/forward cache: a restored page rejoins or shows the lobby | Platform-only | ⬜ | `ui/App.tsx:188-193` | `pagehide` disposes the session; `pageshow` with `persisted` isn't handled |
+| WEB-5.P1 | Back/forward cache: a restored page rejoins or shows the lobby | Platform-only | ✅ | `ui/App.tsx` (`pageshow`) | A page restored with `persisted` while it was in a screen reloads, and the address rejoins that screen. Checked by code review on 2026-12-03, not by hand; no test |
 
 ## WEB-6. Invites and private screens
 
@@ -463,9 +463,9 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-20.1 | Release packages | C-20.1 | ✅ | `wrangler.jsonc`, `vite.config.ts` | `vite build` served by the `kino-web` static-assets Worker (SPA fallback) |
 | WEB-20.2 | Release pipeline in each repo's CI | C-20.2 | 🟨 | `package.json` (`deploy`) | `npm run deploy` by hand; no deploy job in CI |
-| WEB-20.4 | Update notice | C-20.4 | ⬜ |  | No new-version detection |
+| WEB-20.4 | Update notice | C-20.4 | ✅ | `core/version.ts` (`watchForUpdates`), `vite.config.ts` (`version.json`), `ui/App.tsx` | Every 10 min and when the tab is shown, `/version.json` (no-store) is compared with the built-in commit; a bar offers Reload or Later and never reloads by itself; in a screen the reload rejoins it. Unit, e2e |
 | WEB-20.6 | Bundled theatre list matches `servers.json` | C-20.6 | ✅ | `core/net.ts:23-26` | Aurora and Nova |
-| WEB-20.7 | About: version, licence, credits, privacy | C-20.7 | ⬜ |  | No About, no version shown |
+| WEB-20.7 | About: version, licence, credits, privacy | C-20.7 | ✅ | `ui/About.tsx` | From the lobby footer: version, deployed commit (linked) and build date, GPL-3.0-or-later, source, changelog, credits, what stays on the device and what is shared. e2e |
 | WEB-20.P1 | Hosting: `kino-web` static-assets Worker, SPA fallback | Platform-only (C-20.1) | ✅ | `wrangler.jsonc` | Free plan; `/join` links on the directory offer it |
 | WEB-20.P2 | Content-Security-Policy and security headers | Platform-only | ✅ | `public/_headers` | `default-src 'self'`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`; must change for WEB-14.P1 |
 | WEB-20.P3 | Cache policy: hashed assets immutable for a year | Platform-only | ✅ | `public/_headers` |  |

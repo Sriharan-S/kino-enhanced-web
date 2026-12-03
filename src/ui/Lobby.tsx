@@ -25,9 +25,10 @@ interface Props {
   onCreate: (api: TheatreApi, req: CreateScreenRequest) => void;
   message: string | null;
   onDismissMessage: () => void;
+  onAbout: () => void;
 }
 
-export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, message, onDismissMessage }: Props) {
+export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, message, onDismissMessage, onAbout }: Props) {
   const [lobbies, setLobbies] = useState<TheatreLobby[]>([]);
   const [probes, setProbes] = useState<TheatreProbe[]>([]);
   const [loading, setLoading] = useState(true);
@@ -211,6 +212,10 @@ export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, m
         <a href="https://github.com/Sriharan-S/kino-enhanced" target="_blank" rel="noreferrer">
           Source
         </a>
+        {" · "}
+        <button className="link" onClick={onAbout}>
+          About
+        </button>
       </footer>
 
       {creating && network && (

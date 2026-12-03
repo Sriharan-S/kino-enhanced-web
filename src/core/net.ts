@@ -354,6 +354,18 @@ export function applyLobbyQuery(entries: LobbyEntry[], q: LobbyQuery): LobbyEntr
 
 // ---- Small storage helpers (storage can be blocked; never let that break the app) ----------------
 
+/** Whether this page can keep anything (WEB-3.P2): blocked storage means a new identity and no settings each visit. */
+export function storageWorks(): boolean {
+  try {
+    const k = "kino.probe";
+    localStorage.setItem(k, "1");
+    localStorage.removeItem(k);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function load(key: string): string | null {
   try {
     return localStorage.getItem(key);

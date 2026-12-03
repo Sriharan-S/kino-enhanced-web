@@ -1,0 +1,44 @@
+# Changelog
+
+Kino for the web is deployed continuously to <https://kino-web.srie.workers.dev>. Each entry is a production deployment
+that changes behaviour (C-0.11); the version in `package.json` moves with larger steps. The deployed commit is in
+About (lobby footer) and in `/version.json`.
+
+## 2026-12-03
+
+- **About:** version, deployed commit, licence, source, credits, and what stays on this device and what is shared.
+- **Update notice:** when a newer build is deployed while Kino is open, a bar offers "Reload" (it never reloads by
+  itself; in a screen, the reload rejoins it).
+- **Formats:** when a file is added, matched or chosen, Kino reads its header and says at once, by name, what this
+  browser can't play ("This file's audio is DTS, which this browser can't decode…"), with what to do instead. AVI,
+  MPEG-TS, WMV and FLV are named as containers browsers can't open. The warning stays until dismissed.
+- **Picture and sound:** zoom (50–400%) with pan, aspect ratio, fit mode; remembered as defaults or for one file
+  ("Remember for this file only", "Reset to defaults"). Volume is remembered on this device.
+- **Display:** kept awake while the screen plays (files, links and YouTube).
+- **Tabs:** joining a screen while another tab of this browser is in one asks first (one browser is one viewer).
+- **Blocked storage:** the lobby says when the browser blocks site data, so Kino can't remember you.
+- **Back and forward:** a page the browser restores from its cache starts again and rejoins its screen.
+- Diagnostics mark position jumps the player made by itself (`JUMP`).
+- YouTube's own controls can be shown (the gear button on the bar) to pick the quality and captions.
+- Fixed: an early pause on a YouTube item no longer throws before YouTube's player is ready.
+
+## 2026-12-01
+
+- **Player layout as on Windows:** title and screen line on top; seek bar with hh:mm:ss and a preview of the time under
+  the pointer; Fluent icon buttons; fullscreen controls and the pointer fade after 3 s; every keyboard shortcut.
+- **Playlist:** add a folder, Match my files, Move down and drag to reorder, Open now for a file or link.
+- **YouTube:** YouTube items play in sync in the official YouTube player (no speed changes; seeks past 1.5 s).
+- **Subtitles:** SRT, WebVTT and ASS/SSA; share with the screen, pick a shared file, timing and look per device.
+- **One timeline:** the host follows the shared timeline like everyone else; "catching up" shows only from 0.5 s.
+- A link added without a length gets it from the host's player, so the screen can end it.
+
+## 2026-11-26
+
+- Diagnostics download (Screen settings), clearer reasons when a link won't play.
+- Fixed: a double-click on the picture sent play and pause; Space on a focused button could toggle twice.
+
+## 0.1.0 (2026-11-25)
+
+First version: lobby, create and join (codes, invite links, passwords), the sync engine (the same algorithm and tests
+as Windows), the HTML5 player for local files and links, playlist and file matching, chat with reactions and GIFs,
+screen settings and ready checks, viewers, co-hosts, roles and moderation, media keys and background tabs.

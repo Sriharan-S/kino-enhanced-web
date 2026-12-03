@@ -76,6 +76,28 @@ try {
   const video = Buffer.from(b64, "base64");
   check(video.length > 10_000, `generated test video (${(video.length / 1024).toFixed(0)} KB)`);
 
+  // About (C-20.7): version and the deployed commit, the same one /version.json names.
+  await host.getByRole("button", { name: "About", exact: true }).click();
+  const about = (await host.locator(".about").textContent()) ?? "";
+  const deployed = await host.evaluate(() => fetch("/version.json", { cache: "no-store" }).then((r) => r.json()));
+  check(
+    about.includes(`version ${deployed.version}`) && about.includes(deployed.commit),
+    `About shows the version and commit (${deployed.version}, ${deployed.commit})`,
+  );
+  check(/GPL, version 3 or later/.test(about) && /Stays on this device/.test(about), "About has the licence and what is stored where");
+  await host.getByRole("button", { name: "Close", exact: true }).click();
+
+  // Update notice (C-20.4): a different deployed commit offers Reload, and nothing reloads by itself.
+  await host.route("**/version.json", (r) => r.fulfill({ json: { version: "9.9.9", commit: "fffffff" } }));
+  await host.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const bar = await host
+    .locator(".update-bar")
+    .textContent({ timeout: 5000 })
+    .catch(() => null);
+  check(/new version of Kino.*Reload/.test(bar ?? ""), `a newer deployment offers Reload (${bar})`);
+  await host.getByRole("button", { name: "Later", exact: true }).click();
+  await host.unroute("**/version.json");
+
   // Host creates a screen and opens the file.
   await host.getByRole("button", { name: /Create a screen/ }).click();
   await host.getByPlaceholder("Movie night").fill("Browser e2e");
@@ -101,6 +123,18 @@ try {
   await vc.setFiles({ name: "my copy.webm", mimeType: "video/webm", buffer: video });
   await viewer.waitForFunction(() => document.querySelector("video")?.readyState >= 1, null, { timeout: 15_000 });
   check(true, "viewer joined and loaded their copy");
+
+  // A second tab of the host's browser (WEB-3.P1): joining would take the first tab's seat, so it asks first.
+  const tab2 = await host.context().newPage();
+  await tab2.goto(`${app}/${q}#local/${code}`);
+  const asked = await tab2
+    .getByRole("dialog", { name: "Kino is open in another tab" })
+    .textContent({ timeout: 15_000 })
+    .catch(() => null);
+  check(/Browser e2e/.test(asked ?? ""), `a second tab is asked before taking the seat (${asked?.slice(0, 60)}…)`);
+  await tab2.getByRole("button", { name: "Cancel", exact: true }).click();
+  await tab2.close();
+  check((await host.locator(".topbar").count()) === 1, "the first tab stays in the screen");
 
   const state = (p) =>
     p.evaluate(() => ({ t: document.querySelector("video").currentTime, paused: document.querySelector("video").paused }));
