@@ -411,7 +411,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | ⬜ |  |  |
 | WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | 🟨 | `core/view.ts` (`viewFor`, `saveView`, `resetView`, `savedVolume`) | Zoom, pan, aspect and fit as defaults, or for one file with "Remember for this file only" (a link by its address, a file by name and length); "Reset to defaults" drops the file's override, and a second time the defaults. Volume, offset and subtitle settings are remembered as defaults only. Missing: boost acceptance (WEB-16.5). e2e |
 | WEB-16.7 | Local-only guarantee | C-16.7 | ✅ |  | Picture, volume, offset and subtitle settings stay in `localStorage`; no protocol message carries them |
-| WEB-16.P1 | Volume boost with Web Audio | Platform-only (C-16.5) | ⬜ |  | A `GainNode` after `createMediaElementSource`; links without CORS would play silent through it, so boost only local files and CORS-enabled links |
+| WEB-16.P1 | Volume boost with Web Audio | Platform-only (C-16.5) | ⬜ |  | A `GainNode` after `createMediaElementSource`; links without CORS would play silent through it, so boost only local files and CORS-enabled links. Design first (found 2026-12-03): `createMediaElementSource` can't be undone, and the app keeps one `<video>` for its whole life (`ui/App.tsx`), so once boosted, a later link without CORS would play silent; boost needs its own element (or links loaded with `crossOrigin` once boosted) |
 
 ## WEB-17. Subtitles
 
