@@ -59,6 +59,19 @@ export const YOUTUBE_SETTINGS: SyncSettings = Object.freeze({
 const OFFSET_REPLACE_THRESHOLD_MS = 100;
 const OFFSET_BLEND_OLD = 0.8;
 
+/**
+ * RTT jump (C-11.4): a re-sync round whose RTT is this much above the committed one is set aside for a full burst.
+ * Judged on the re-sync's own samples, so it costs no extra messages (§20).
+ */
+export const RTT_JUMP_FACTOR = 1.5;
+export const RTT_JUMP_MIN_MS = 20;
+export const RTT_JUMP_COOLDOWN_MS = 10_000;
+
+/** The round's RTT is over 1.5 × the committed RTT and at least 20 ms more (below that it is noise). */
+export function rttJumped(roundRttMs: number, committedRttMs: number): boolean {
+  return committedRttMs > 0 && roundRttMs > RTT_JUMP_FACTOR * committedRttMs && roundRttMs - committedRttMs >= RTT_JUMP_MIN_MS;
+}
+
 export function median(values: readonly number[]): number {
   const a = [...values].sort((x, y) => x - y);
   if (a.length === 0) return NaN;
@@ -91,6 +104,21 @@ export class ClockSync {
     const rtt = t1 - t0;
     if (rtt < 0 || rtt > 10_000) return;
     this.samples.push({ rtt, offset: ts - (t0 + t1) / 2 });
+  }
+
+  /** The RTT the collected samples would commit (median of the best 3), or NaN with none. */
+  get pendingRttMs(): number {
+    return median(
+      [...this.samples]
+        .sort((a, b) => a.rtt - b.rtt)
+        .slice(0, 3)
+        .map((s) => s.rtt),
+    );
+  }
+
+  /** Drops the collected samples without committing them. */
+  discardSamples() {
+    this.samples = [];
   }
 
   /** Best 3 by RTT, median offset; blended unless the change is large. */

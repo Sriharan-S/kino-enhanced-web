@@ -26,7 +26,16 @@ import {
 } from "./protocol";
 import { diag, short } from "./diag";
 import { engineStep, GAP_MS, startTicker } from "./ticker";
-import { ClockSync, DEFAULT_SETTINGS, type Playback, StatusReporter, SyncEngine, type SyncSettings } from "./sync";
+import {
+  ClockSync,
+  DEFAULT_SETTINGS,
+  type Playback,
+  RTT_JUMP_COOLDOWN_MS,
+  rttJumped,
+  StatusReporter,
+  SyncEngine,
+  type SyncSettings,
+} from "./sync";
 
 export const RECONNECT_WINDOW_MS = 60_000;
 const RECONNECT_DELAYS = [300, 1000, 2000, 3000, 5000];
@@ -435,6 +444,10 @@ export class ScreenSession {
     this.changed.emit();
   }
 
+  private lastRttJumpBurst = -Infinity;
+  /** Full clock bursts run because a re-sync round saw the RTT jump (C-11.4). */
+  rttJumpBursts = 0;
+
   private async pingBurst(samples: number) {
     if (this.bursting) return;
     this.bursting = true;
@@ -451,6 +464,22 @@ export class ScreenSession {
       await sleep(this.settings.burstIntervalMs);
     }
     await sleep(500); // let the last pongs arrive
+
+    // A re-sync round that saw the RTT jump (C-11.4): don't let it move the clock; measure the new path fully.
+    const pending = this.clock.pendingRttMs;
+    if (
+      samples < this.settings.burstSamples &&
+      this.clock.isSynced &&
+      rttJumped(pending, this.clock.rttMs) &&
+      this.clock.localNowMs - this.lastRttJumpBurst >= RTT_JUMP_COOLDOWN_MS
+    ) {
+      this.lastRttJumpBurst = this.clock.localNowMs;
+      this.rttJumpBursts++;
+      diag.add("clock", `rtt jumped to ${pending.toFixed(1)} ms (was ${this.clock.rttMs.toFixed(1)}): full burst`);
+      this.clock.discardSamples();
+      await this.runBurst(this.settings.burstSamples);
+      return;
+    }
     if (this.clock.commit()) {
       diag.add("clock", `offset=${this.clock.offset.toFixed(1)} ms rtt=${this.clock.rttMs.toFixed(1)} ms (${samples} samples)`);
       this.send("rtt", { value: Math.round(this.clock.rttMs * 10) / 10 });

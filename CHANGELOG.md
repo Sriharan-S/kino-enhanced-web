@@ -6,6 +6,8 @@ About (lobby footer) and in `/version.json`.
 
 ## 2026-12-03
 
+- **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured
+  again fully at once instead of being nudged by the slower samples.
 - **Show sync details** (Picture and sound): turn the drift and speed numbers under the video off or on; remembered on
   this device. They stay on by default for now.
 - **Chat pop-ups:** while the chat isn't in view (another tab, or fullscreen), others' messages and GIFs pop up over the

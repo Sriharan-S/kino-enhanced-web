@@ -186,6 +186,29 @@ describe.skipIf(!api)("live theatre", () => {
     }
   });
 
+  it("a re-sync round that sees the RTT jump runs a full burst instead of committing (C-11.4)", { timeout: 30_000 }, async () => {
+    const { session: host } = await ScreenSession.create(
+      api!,
+      await identity(),
+      new SimPlayer(),
+      { name: "web rtt jump test", visibility: "public" },
+      "Host",
+    );
+    try {
+      const internals = host as unknown as { pingBurst(n: number): Promise<void>; runBurst(n: number): Promise<void> };
+      const runs = vi.spyOn(internals, "runBurst");
+      host.clock.rttMs = 1; // as if the last commit had measured 1 ms: any real path is a jump
+      await internals.pingBurst(3);
+      expect(host.rttJumpBursts).toBe(1);
+      expect(runs.mock.calls.map((c) => c[0])).toEqual([3, 8]);
+      expect(host.clock.rttMs).toBeGreaterThan(1); // the full burst committed the real path
+      await internals.pingBurst(3); // within 10 s: an ordinary round, committed
+      expect(host.rttJumpBursts).toBe(1);
+    } finally {
+      host.dispose();
+    }
+  });
+
   it("a long gap between ticks (sleep, frozen tab) runs a full clock burst (C-11.23)", { timeout: 30_000 }, async () => {
     const { session: host } = await ScreenSession.create(
       api!,

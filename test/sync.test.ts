@@ -1,7 +1,7 @@
 // Ported from the Windows client's SyncTests.cs and StatusReporterTests.cs: same scenarios, same bounds.
 import { describe, expect, it } from "vitest";
 import { type Anchor, expectedAt, parseServerMessage } from "../src/core/protocol";
-import { ClockSync, DEFAULT_SETTINGS as S, RateController, StatusReporter, type SyncZone } from "../src/core/sync";
+import { ClockSync, DEFAULT_SETTINGS as S, RateController, rttJumped, StatusReporter, type SyncZone } from "../src/core/sync";
 import { SimHarness } from "./sim";
 
 describe("RateController", () => {
@@ -92,6 +92,23 @@ describe("ClockSync", () => {
     clock.addSample(0, 9000, 0);
     clock.commit();
     expect(clock.offset).toBeCloseTo(9000, 3);
+  });
+
+  it("an RTT jump is over 1.5 × and at least 20 ms more (C-11.4)", () => {
+    expect(rttJumped(80, 50)).toBe(true);
+    expect(rttJumped(74, 50)).toBe(false); // under 1.5 ×
+    expect(rttJumped(19, 10)).toBe(false); // 1.9 × but only 9 ms more: noise
+    expect(rttJumped(31, 10)).toBe(true);
+    expect(rttJumped(80, NaN)).toBe(false); // nothing committed yet
+  });
+
+  it("shows the pending round's RTT and can drop it", () => {
+    const clock = new ClockSync(() => 0);
+    for (const rtt of [90, 30, 70, 40]) clock.addSample(0, 0, rtt);
+    expect(clock.pendingRttMs).toBe(40); // median of the best 3: 30, 40, 70
+    clock.discardSamples();
+    expect(Number.isNaN(clock.pendingRttMs)).toBe(true);
+    expect(clock.commit()).toBe(false);
   });
 });
 

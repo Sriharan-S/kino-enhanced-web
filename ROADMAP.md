@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 200 · 🟨 28 · ⬜ 68 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 201 · 🟨 28 · ⬜ 67 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -296,7 +296,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-11.1 | Sync only, never stream | C-11.1 | ✅ |  | By design: files play from memory, nothing is uploaded |
 | WEB-11.2 | Clock sync burst on join | C-11.2 | ✅ | `core/sync.ts:78-116`, `core/session.ts:377-384` | unit (`ClockSync`) |
 | WEB-11.3 | Periodic re-sync and smoothing | C-11.3 | ✅ | `core/session.ts:393-396`, `core/sync.ts:102-115` | unit (`blends small changes and replaces large jumps`) |
-| WEB-11.4 | Immediate re-sync when RTT jumps by more than 50% | C-11.4 | ⬜ |  | Not built |
+| WEB-11.4 | Immediate re-sync when RTT jumps by more than 50% | C-11.4 | ✅ | `core/sync.ts` (`rttJumped`), `core/session.ts` (`runBurst`) | As defined in §14.3: a 3-sample re-sync round whose RTT (median of its best 3) is over 1.5 × the committed RTT and at least 20 ms more is not committed; an 8-sample burst runs at once instead (at most once per 10 s). No extra messages (§20). Unit tests; live test against Aurora |
 | WEB-11.5 | Anchors and `seq` ordering | C-11.5 | ✅ | `core/sync.ts:246-260` | unit (`ignores stale anchors`) |
 | WEB-11.6 | Expected position (latency compensation) | C-11.6 | ✅ | `core/protocol.ts:18-20` | unit (`expected position`) |
 | WEB-11.7 | Scheduled start | C-11.7 | ✅ | `core/sync.ts:304-324` | unit (`starts a scheduled start on time`) |
