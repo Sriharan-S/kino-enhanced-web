@@ -15,6 +15,8 @@ About (lobby footer) and in `/version.json`.
 - **Picture and sound:** zoom (50–400%) with pan, aspect ratio, fit mode; remembered as defaults or for one file
   ("Remember for this file only", "Reset to defaults"). Volume is remembered on this device.
 - **Display:** kept awake while the screen plays (files, links and YouTube).
+- **Resume:** where you left each file or link is kept on this device; when an item you watched before starts and
+  you may seek, Kino offers "Resume from m:ss" (it never moves the screen by itself).
 - **Tabs:** joining a screen while another tab of this browser is in one asks first (one browser is one viewer).
 - **Blocked storage:** the lobby says when the browser blocks site data, so Kino can't remember you.
 - **Back and forward:** a page the browser restores from its cache starts again and rejoins its screen.

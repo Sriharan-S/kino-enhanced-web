@@ -32,6 +32,7 @@ import {
   viewFor,
   type ViewSettings,
 } from "../core/view";
+import { MIN_RESUME_S, mediaKey, resumePosition, SAVE_EVERY_MS, savePosition } from "../core/resume";
 
 interface Props {
   session: ScreenSession;
@@ -144,7 +145,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   }, [s, playback, onLeave, toast]);
 
   // Picture settings (C-16.1 to C-16.3, C-16.6): this device only, remembered as defaults or for one file.
-  const viewKey = s.currentItem ? pictureKey(s.currentItem) : null;
+  const viewKey = s.currentItem ? mediaKey(s.currentItem) : null;
   const [picture, setPicture] = useState(() => viewFor(viewKey));
   const shownKey = useRef(viewKey);
   if (shownKey.current !== viewKey) {
@@ -163,6 +164,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   );
   const resetPicture = useCallback(() => setPicture((p) => ({ view: resetView(viewKey, p.perFile), perFile: false })), [viewKey]);
   usePictureBox(boxRef, playback.video, picture.view);
+  const resume = useResume(s, playback, viewKey, s.can(Permissions.PlaybackSeek));
   useWakeLock(s.engine.anchor?.state === "playing");
 
   const canToggle = s.can(Permissions.PlaybackToggle);
@@ -571,6 +573,17 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           ) : null}
 
           {controller.notice && <div className="banner bottom">{controller.notice}</div>}
+          {resume.offer !== null && !controller.error && (
+            <div className="banner bottom resume-offer" role="status">
+              <span>You were at {formatTime(resume.offer)} last time.</span>
+              <button className="btn small primary" onClick={resume.accept}>
+                Resume from {formatTime(resume.offer)}
+              </button>
+              <button className="btn small ghost" onClick={resume.dismiss} aria-label="Dismiss">
+                ✕
+              </button>
+            </div>
+          )}
           {!controller.error && (controller.formatWarning ?? controller.currentFormatProblem) && (
             <div className="banner bottom format-warning" role="status">
               <span>⚠ {controller.formatWarning ?? controller.currentFormatProblem}</span>
@@ -1089,9 +1102,42 @@ function PicturePanel({ picture: p }: { picture: PictureProps }) {
   );
 }
 
-/** What picture settings are remembered by: a link's address, or a file's name and length (C-16.6). */
-function pictureKey(item: Item): string {
-  return item.kind === "local" ? `${item.name}|${item.duration == null ? "" : Math.round(item.duration)}` : (item.url ?? item.id);
+/**
+ * Resume positions (C-13.21): saved every 5 s while this item plays here. Never applied by itself in a screen; someone
+ * who may seek is offered "Resume from m:ss" while the item is still near its start.
+ */
+function useResume(s: ScreenSession, playback: PlaybackSwitch, key: string | null, canSeek: boolean) {
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    if (!key) return;
+    const timer = setInterval(() => {
+      const item = s.currentItem;
+      const pos = playback.position;
+      if (!item || s.engine.anchor?.state !== "playing" || s.engine.loadedItemId !== item.id || pos === null) return;
+      savePosition(key, pos, playback.mediaDuration ?? item.duration);
+    }, SAVE_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [s, playback, key]);
+  const anchor = s.engine.anchor;
+  const at = anchor ? expectedAt(anchor, s.clock.theatreNowMs) : 0;
+  const saved = key && canSeek && dismissed !== key && at < MIN_RESUME_S ? resumePosition(key) : null;
+  // While offered, look again each second, so the offer goes once the item is past its start.
+  useEffect(() => {
+    if (saved === null) return;
+    const t = setInterval(() => setClock((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [saved]);
+  return {
+    offer: saved,
+    accept: () => {
+      if (saved === null) return;
+      diag.add("ui", `resume from ${saved.toFixed(1)}`);
+      s.seek(saved);
+      setDismissed(key);
+    },
+    dismiss: () => setDismissed(key),
+  };
 }
 
 /** Sizes and places the <video> in its box from the picture settings, following the box and the video's size. */

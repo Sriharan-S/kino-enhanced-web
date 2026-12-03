@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 196 · 🟨 25 · ⬜ 71 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 196 · 🟨 26 · ⬜ 70 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -370,7 +370,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-13.18 | Mismatch indicator and "different name" note | C-13.18 | ✅ | `ui/ScreenView.tsx:288-292,566-578` | unit; banner over the video; UI: manual |
 | WEB-13.19 | Only name and duration leave the device | C-13.19 | ✅ | `player/controller.ts:88-98` | Files play from object URLs; only name and duration are sent |
 | WEB-13.20 | Mixed playlists | C-13.20 | 🟨 | `player/controller.ts:81-85` | YouTube items show "Can't play here" |
-| WEB-13.21 | Resume position | C-13.21 | ⬜ |  | Not built |
+| WEB-13.21 | Resume position | C-13.21 | 🟨 | `core/resume.ts`, `ui/ScreenView.tsx` (`useResume`) | Saved every 5 s while playing (files by name and length, links by address); under 10 s ignored, within 15 s of the end forgotten, at most 500. In a screen never applied by itself: someone who may seek is offered "Resume from m:ss" while the item is near its start. Missing: use when watching alone (WEB-13.22). Unit, e2e |
 | WEB-13.22 | Watch alone, outside a screen | C-13.22 | ⬜ |  | Not built: nothing plays outside a screen |
 | WEB-13.P1 | Folders: `webkitdirectory` picker and dropped folders | Platform-only (C-13.2, C-13.14) | 🟨 | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`) | `webkitdirectory` picker; dropped folders walked with `webkitGetAsEntry()` (top level). Not in the browser test |
 | WEB-13.P2 | After a reload, files must be chosen again: say so | Platform-only | ✅ | `ui/ScreenView.tsx` ("Choose your copy") | The prompt says browsers forget chosen files on a reload; remembering File System Access handles stays optional; checked by code review and tests on 2026-12-01, not by hand |

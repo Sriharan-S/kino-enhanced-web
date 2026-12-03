@@ -111,10 +111,19 @@ try {
   const code = (await host.locator(".topbar .screen-name").getAttribute("data-code")).trim();
   check(/^[0-9A-Z]{6}$/.test(code), `host created screen ${code}`);
 
+  // Resume (C-13.21): the host watched this file before; seeded here, the offer shows when the item starts.
+  await host.evaluate(() => localStorage.setItem("kino.resume", JSON.stringify({ "Test Clip.webm|90": { pos: 42, at: Date.now() } })));
   const [chooser] = await Promise.all([host.waitForEvent("filechooser"), host.getByRole("button", { name: "Open files…" }).click()]);
   await chooser.setFiles({ name: "Test Clip.webm", mimeType: "video/webm", buffer: video });
   await host.waitForFunction(() => document.querySelector("video")?.readyState >= 1, null, { timeout: 15_000 });
   check(true, "host's file loaded");
+  const offer = await host
+    .locator(".resume-offer")
+    .textContent({ timeout: 10_000 })
+    .catch(() => null);
+  check(/You were at 0:42 last time.*Resume from 0:42/.test(offer ?? ""), `the host is offered to resume (${offer})`);
+  await host.locator(".resume-offer").getByRole("button", { name: "Dismiss" }).click();
+  check((await host.locator(".resume-offer").count()) === 0, "and can dismiss it; nothing moved by itself");
 
   // Viewer joins by invite link and picks their copy (different name, same length → likely match).
   await viewer.goto(`${app}/${q}#local/${code}`);
@@ -156,6 +165,10 @@ try {
   s = await both();
   check(s.h.t > 25, `host jumped ahead (${s.h.t.toFixed(2)} s)`);
   check(s.gap < 0.1, `in sync after seek: ${(s.gap * 1000).toFixed(0)} ms apart`);
+  await sleep(5500); // one save period
+  const saved = await viewer.evaluate(() => JSON.parse(localStorage.getItem("kino.resume") ?? "{}"));
+  const savedPos = Object.values(saved)[0]?.pos ?? 0;
+  check(savedPos > 20, `the viewer's position is saved while playing (${savedPos} s)`);
 
   // Watch for a while: drift stays small.
   await sleep(8000);

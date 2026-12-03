@@ -1182,3 +1182,9 @@ button.link {
   padding: 8px 12px;
   box-shadow: var(--shadow);
 }
+.banner.resume-offer {
+  bottom: 108px; /* above the format warning and the bottom notices */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
