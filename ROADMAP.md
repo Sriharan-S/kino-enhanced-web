@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 199 · 🟨 26 · ⬜ 71 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 200 · 🟨 26 · ⬜ 70 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -320,7 +320,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-11.20 | Personal sync offset | C-11.20 | ✅ | `ui/ScreenView.tsx` (`OffsetControl`) | ⏱ in the player bar, −2000 to +2000 ms, local only, remembered. browser test |
 | WEB-11.21 | Sync readout for the viewer | C-11.21 | ✅ | `ui/ScreenView.tsx:413-417,442-467` | Zone, drift and rate in the controls bar; UI: manual |
 | WEB-11.22 | Shared sync test vectors across engines | C-11.22 | ⬜ |  |  |
-| WEB-11.23 | Sleep, lock and background behaviour | C-11.23 | ⬜ | `core/session.ts:191` | `setInterval` ticks are throttled in background tabs (WEB-11.P1) |
+| WEB-11.23 | Sleep, lock and background behaviour | C-11.23 | ✅ | `core/session.ts` (`tick`), `core/ticker.ts` | Through WEB-11.P1: a tick gap over 3 s (sleep, lock, a frozen tab) runs a full clock burst (live test `a long gap between ticks`); a hidden tab keeps ticking from a worker, 30 minutes hidden checked by hand |
 | WEB-11.P1 | Keep the engine ticking in background tabs | Platform-only (C-11.23) | ✅ | `core/ticker.ts`, `core/ticker.worker.ts`, `core/session.ts` (`tick`) | Ticks come from a dedicated worker (falls back to `setInterval`); the engine step is capped at 1 s; a gap over 3 s runs a full clock burst (live test `a long gap between ticks`). Worker loads under the production CSP. 30 minutes hidden checked by hand |
 
 ## WEB-12. Media player
