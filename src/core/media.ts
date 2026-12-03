@@ -38,6 +38,21 @@ export function compare(hostItem: Item, file: LocalFile): MatchKind {
 }
 
 /** Maps local items to candidate files: duration first, then name; each file used once; existing mappings kept. */
+/**
+ * Files already on the playlist, so adding them again would duplicate an item: those mapped to an item of the same
+ * name. A file that matches only by length is added (another episode can be as long as one with no copy here; a
+ * duplicate can be removed, a file that silently isn't added can't be noticed). The same rule as Windows.
+ */
+export function alreadyOnPlaylist(items: Item[], mapping: Map<string, LocalFile>): Set<string> {
+  const names = new Map(items.filter((i) => i.kind === "local").map((i) => [i.id, i.name]));
+  const keys = new Set<string>();
+  for (const [id, file] of mapping) {
+    const name = names.get(id);
+    if (name !== undefined && nameMatches(name, file.name)) keys.add(file.key);
+  }
+  return keys;
+}
+
 export function autoMap(items: Item[], candidates: LocalFile[], existing: Map<string, LocalFile> = new Map()): Map<string, LocalFile> {
   const map = new Map<string, LocalFile>();
   const used = new Set<string>();

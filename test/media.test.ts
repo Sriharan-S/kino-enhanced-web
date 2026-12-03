@@ -1,6 +1,7 @@
 // Ported from MediaMatchTests.cs, InviteLinkTests.cs, YouTubeTests.cs, TheatreDirectoryTests.cs and LobbyViewTests.cs.
 import { describe, expect, it } from "vitest";
 import {
+  alreadyOnPlaylist,
   appLink,
   autoMap,
   compare,
@@ -263,5 +264,18 @@ describe("adding a folder (C-13.2)", () => {
       { name: "ep1.mp4", path: "Show/ep1.mp4" },
     ];
     expect(topLevelMedia(files).map((f) => f.name)).toEqual(["ep1.mp4", "ep2.mkv", "ep10.mkv"]);
+  });
+});
+
+describe("adding files that are already on the playlist", () => {
+  it("only a file with the same name counts", () => {
+    // Episode 1 is on the playlist, with no copy here; episode 2 is about as long.
+    const items: Item[] = [{ id: "i1", kind: "local", name: "Show S01E01.mkv", duration: 1320 }];
+    const ep1: LocalFile = { key: "ep1", name: "Show S01E01.mkv", duration: 1321 };
+    const ep2: LocalFile = { key: "ep2", name: "Show S01E02.mkv", duration: 1323 };
+    const byLength = autoMap(items, [ep2]);
+    expect(byLength.get("i1")?.key).toBe("ep2"); // as a copy, a length match is right (a renamed file)...
+    expect(alreadyOnPlaylist(items, byLength).size).toBe(0); // ...but adding it must not drop it
+    expect(alreadyOnPlaylist(items, autoMap(items, [ep1])).has("ep1")).toBe(true);
   });
 });

@@ -19,6 +19,8 @@ About (lobby footer) and in `/version.json`.
   - Notices at the bottom of the video stack instead of overlapping (resume offer, format warning, length mismatch).
   - In fullscreen the bars stay while the Subtitles panel is open; the Subtitles and YouTube-controls buttons show
     when they are on.
+  - Adding files no longer skips a file just because it is about as long as an item with no copy here (another
+    episode); only a file with the same name counts as already on the playlist.
   - Lobby: clicking a listed screen that can't be looked up says why; "Automatic" in Create waits for the theatre
     checks instead of picking the first theatre, which may be down.
 - **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured
