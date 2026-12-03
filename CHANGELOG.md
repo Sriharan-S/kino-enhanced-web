@@ -6,6 +6,12 @@ About (lobby footer) and in `/version.json`.
 
 ## 2026-12-03
 
+- **Chat pop-ups:** while the chat isn't in view (another tab, or fullscreen), others' messages and GIFs pop up over the
+  bottom left of the video for a few seconds; click one to open the chat.
+- **Mute or hide someone, only for you:** from the viewers list, a pop-up or a message. Muted: no pop-ups, their
+  messages stay in the chat. Hidden: their messages, GIFs and reactions aren't shown, and the viewers list shows them
+  again. Nothing is sent.
+- **Change copy…:** a playlist item that already has a file can be given a different one (the button is now labelled).
 - **About:** version, deployed commit, licence, source, credits, and what stays on this device and what is shared.
 - **Update notice:** when a newer build is deployed while Kino is open, a bar offers "Reload" (it never reloads by
   itself; in a screen, the reload rejoins it).

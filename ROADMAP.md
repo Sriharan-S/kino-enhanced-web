@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 196 · 🟨 26 · ⬜ 70 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 199 · 🟨 26 · ⬜ 71 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -443,6 +443,9 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-18.5 | Pasted GIF links | C-18.5 | ✅ | `core/chat.ts` (`isGifLink`) | Same allow list as the theatre. Unit and browser test; checked by hand |
 | WEB-18.6 | System messages | C-18.6 | ✅ | `ui/Chat.tsx` | Browser test; checked by hand |
 | WEB-18.7 | Chat permissions and muted state | C-18.7 | ✅ | `ui/Chat.tsx` | Permissions, mute and "Slow down a little" (browser test); mute checked by hand |
+| WEB-18.8 | Chat pop-ups over the video | C-18.8 | ✅ | `ui/ScreenView.tsx` (`ChatPops`), `ui/styles.css` (`.chat-pops`) | Bottom left, also in fullscreen (above the bars while they show); text clamped to 3 lines, GIFs in the corner; 3 at once, 6 s (GIF 8 s); click opens the chat. e2e (pops up while the chat is out of view; none while it is in view) |
+| WEB-18.9 | Mute someone's pop-ups, only for you | C-18.9 | ✅ | `core/quiet.ts`, `ui/Viewers.tsx` ("Only for you"), `ui/Chat.tsx`, `ChatPops` | From the viewers menu, the pop-up's mute button, or a message's "Mute pop-ups"; kept per screen in `localStorage`, never sent; marked "pop-ups muted". Unit, e2e |
+| WEB-18.10 | Hide someone's chat, only for you | C-18.10 | ✅ | `core/quiet.ts`, `ui/Chat.tsx`, `ui/Viewers.tsx` | Messages, GIFs and reactions not shown, no unread count, "N messages from people you hid"; "Show their chat" in the viewers menu. Unit, e2e |
 
 ## WEB-19. Notices, errors and resilience
 
@@ -466,6 +469,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-20.4 | Update notice | C-20.4 | ✅ | `core/version.ts` (`watchForUpdates`), `vite.config.ts` (`version.json`), `ui/App.tsx` | Every 10 min and when the tab is shown, `/version.json` (no-store) is compared with the built-in commit; a bar offers Reload or Later and never reloads by itself; in a screen the reload rejoins it. Unit, e2e |
 | WEB-20.6 | Bundled theatre list matches `servers.json` | C-20.6 | ✅ | `core/net.ts:23-26` | Aurora and Nova |
 | WEB-20.7 | About: version, licence, credits, privacy | C-20.7 | ✅ | `ui/About.tsx` | From the lobby footer: version, deployed commit (linked) and build date, GPL-3.0-or-later, source, changelog, credits, what stays on the device and what is shared. e2e |
+| WEB-20.8 | Production defaults: only media, controls and interactions on by default | C-20.8 | ⬜ |  | The sync readout and drift numbers off by default; at the final production deployment |
 | WEB-20.P1 | Hosting: `kino-web` static-assets Worker, SPA fallback | Platform-only (C-20.1) | ✅ | `wrangler.jsonc` | Free plan; `/join` links on the directory offer it |
 | WEB-20.P2 | Content-Security-Policy and security headers | Platform-only | ✅ | `public/_headers` | `default-src 'self'`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`; must change for WEB-14.P1 |
 | WEB-20.P3 | Cache policy: hashed assets immutable for a year | Platform-only | ✅ | `public/_headers` |  |
@@ -533,7 +537,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-23.7 | Screen-by-screen redesign | C-23.7 | ⬜ |  | Sub-tasks C-23.7.1 to C-23.7.22 below |
 | WEB-23.8 | Accessibility, WCAG 2.2 AA | C-23.8 | ⬜ |  |  |
 | WEB-23.9 | Localisation readiness | C-23.9 | ⬜ |  |  |
-| WEB-23.10 | Per-platform implementation | C-23.10 | ⬜ |  | Detail in each platform roadmap (WIN-23, WEB-23) |
+| WEB-23.10 | Per-platform implementation | C-23.10 | ⬜ |  | Material 3 Expressive, like the website (owner, 2026-12-03); includes the side panel relayout and a collapsible panel (C-23.7.6 to C-23.7.9) |
 | WEB-23.11 | Visual regression testing | C-23.11 | ⬜ |  |  |
 | WEB-23.12 | Usability testing | C-23.12 | ⬜ |  |  |
 | WEB-23.13 | Rollout | C-23.13 | ⬜ |  |  |
