@@ -427,6 +427,18 @@ try {
       () => null,
     );
   check(!!ytOutcome, `a YouTube item plays in the web client, or says why it can't (${ytOutcome})`);
+  if (ytOutcome === "plays") {
+    // YouTube's own controls (its gear sets the quality): the player is rebuilt with them and keeps playing.
+    await host.getByRole("button", { name: "YouTube's controls" }).click();
+    const native = await host
+      .waitForFunction(() => document.querySelector(".yt-box.native iframe")?.src?.includes("controls=1"), null, { timeout: 15_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(native, "YouTube's own controls can be shown (for its quality menu)");
+    await host.getByRole("button", { name: "YouTube's controls" }).click();
+  }
   // Next moves on from it (anyone with playback.skip), back to the clip.
   await host.getByRole("button", { name: "Next item" }).click();
   const advanced = await host

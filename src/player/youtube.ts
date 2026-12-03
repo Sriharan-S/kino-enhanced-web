@@ -55,7 +55,7 @@ export function youTubeProblem(code: number): string {
 export class YouTubePlayback implements Playback {
   /** Mounted by the screen view over the video area; it never takes the mouse (Kino's clicks and keys apply). */
   readonly element: HTMLDivElement;
-  private readonly frameHost: HTMLDivElement;
+  private frameHost: HTMLDivElement;
   private player: YTPlayer = null;
   private init: Promise<void> | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
@@ -67,6 +67,8 @@ export class YouTubePlayback implements Playback {
   private blockedTimer: ReturnType<typeof setTimeout> | null = null;
   /** The cued or playing video's id, once YouTube accepted it. */
   videoId: string | null = null;
+  /** YouTube's own controls shown (its gear sets the quality and captions): the frame then takes the mouse. */
+  nativeControls = false;
   private requested: string | null = null;
 
   onReady: ((videoId: string) => void) | null = null;
@@ -91,7 +93,7 @@ export class YouTubePlayback implements Playback {
             width: "100%",
             height: "100%",
             playerVars: {
-              controls: 0,
+              controls: this.nativeControls ? 1 : 0,
               disablekb: 1,
               rel: 0,
               playsinline: 1,
@@ -168,6 +170,31 @@ export class YouTubePlayback implements Playback {
     this.player.setVolume(Math.round(Math.max(0, Math.min(1, volume)) * 100));
     if (muted) this.player.mute();
     else this.player.unMute();
+  }
+
+  /**
+   * Shows or hides YouTube's own controls. Quality can't be set from the IFrame API any more (YouTube ignores it), but its
+   * gear menu can. The player is rebuilt with the same video at the same time; Kino keeps it on the shared timeline.
+   */
+  async setNativeControls(on: boolean) {
+    if (on === this.nativeControls) return;
+    this.nativeControls = on;
+    this.element.classList.toggle("native", on);
+    if (!this.player) return;
+    const id = this.requested;
+    const t = this.position ?? 0;
+    const playing = this.wantPlaying;
+    if (this.poll) clearInterval(this.poll);
+    this.player.destroy?.();
+    this.player = null;
+    this.init = null;
+    this.frameHost.remove();
+    this.frameHost = document.createElement("div");
+    this.element.append(this.frameHost);
+    if (!id) return;
+    await this.load(id);
+    this.seek(t);
+    if (playing) this.setPaused(false);
   }
 
   /** A tap on the "Tap to start" prompt: a user gesture, so the browser lets it play. */

@@ -1,5 +1,5 @@
 // The sync engine's view of an HTML5 <video>. Smooth correction uses playbackRate with pitch preserved.
-import { diag } from "../core/diag";
+import { diag, markKinoAction } from "../core/diag";
 import type { Playback } from "../core/sync";
 
 export class Html5Playback implements Playback {
@@ -51,6 +51,7 @@ export class Html5Playback implements Playback {
     const d = this.mediaDuration;
     const to = d === null ? seconds : Math.min(seconds, d);
     diag.add("player", `seek ${this.video.currentTime.toFixed(3)} → ${to.toFixed(3)}`);
+    markKinoAction(this.video);
     this.video.currentTime = to;
   }
 

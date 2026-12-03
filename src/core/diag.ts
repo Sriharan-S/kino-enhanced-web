@@ -53,6 +53,13 @@ export function short(v: unknown, max = 300): string {
 }
 
 /** Logs a <video>'s own events (seeks, stalls, reloads, pauses) with its position and state. */
+/** Kino itself is about to seek or load this element: a jump in the next 2 s is ours, not the player's. */
+export function markKinoAction(v: HTMLVideoElement) {
+  v.dataset.kinoAt = String(performance.now());
+}
+
+const byKino = (v: HTMLVideoElement) => performance.now() - Number(v.dataset.kinoAt ?? -1e9) < 2000;
+
 export function watchVideo(v: HTMLVideoElement): () => void {
   const events = [
     "loadstart",
@@ -76,10 +83,36 @@ export function watchVideo(v: HTMLVideoElement): () => void {
         (e.type === "error" ? ` code=${v.error?.code ?? "?"}` : ""),
     );
   for (const e of events) v.addEventListener(e, on);
+  // Jumps nobody in Kino asked for (what the 0:00-and-back reports describe): logged as JUMP, with what came just before.
+  let lastT = NaN;
+  let lastAt = 0;
+  const tick = () => {
+    const now = performance.now();
+    if (Number.isFinite(lastT)) {
+      const expected = lastT + (v.paused ? 0 : ((now - lastAt) / 1000) * v.playbackRate);
+      if (Math.abs(v.currentTime - expected) > 1.5 && !byKino(v))
+        diag.add(
+          "JUMP",
+          `video position ${lastT.toFixed(3)} → ${v.currentTime.toFixed(3)} by itself (paused=${v.paused} rs=${v.readyState})`,
+        );
+    }
+    lastT = v.currentTime;
+    lastAt = now;
+  };
+  const reset = (e: Event) => {
+    if (!byKino(v)) diag.add("JUMP", `video ${e.type} without Kino asking (t=${v.currentTime.toFixed(3)})`);
+    lastT = NaN;
+  };
+  v.addEventListener("timeupdate", tick);
+  v.addEventListener("seeking", reset);
+  v.addEventListener("emptied", reset);
   const vis = () => diag.add("page", `visibility ${document.visibilityState}`);
   document.addEventListener("visibilitychange", vis);
   return () => {
     for (const e of events) v.removeEventListener(e, on);
+    v.removeEventListener("timeupdate", tick);
+    v.removeEventListener("seeking", reset);
+    v.removeEventListener("emptied", reset);
     document.removeEventListener("visibilitychange", vis);
   };
 }

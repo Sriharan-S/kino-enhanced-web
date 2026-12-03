@@ -1,6 +1,6 @@
 // Which file plays for the screen's current item (spec §13): this viewer's own copies, matched to playlist items by
 // duration then name, and loading the right one into the <video>. Port of MainWindow.Playlist.cs.
-import { diag } from "../core/diag";
+import { diag, markKinoAction } from "../core/diag";
 import { autoMap, compare, isMediaFile, type LocalFile, type MatchKind, naturalCompare, probeDuration, youTubeId } from "../core/media";
 import { type Item, Permissions } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
@@ -253,6 +253,7 @@ export class MediaController {
     this.loadingSource = source;
     s.engine.loadedItemId = null;
     const v = this.playback.video;
+    markKinoAction(v);
     v.pause();
     v.src = src();
     v.load();

@@ -673,6 +673,7 @@ function Controls(props: {
   const { session: s, playback, canToggle, canSeek, canSkip } = props;
   useSubscribe(s.ticked);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [, setNative] = useState(false); // re-render when YouTube's controls are toggled
   const [hover, setHover] = useState<number | null>(null); // the time under the pointer
   const [focused, setFocused] = useState(false);
   const seekRef = useRef<HTMLInputElement>(null);
@@ -810,14 +811,26 @@ function Controls(props: {
           {st.rate !== 1 ? ` · ${(st.rate * 100).toFixed(1)}%` : ""}
         </span>
         <span className="spacer" />
-        <button
-          className="btn icon ghost"
-          disabled
-          title="Audio track: browsers don't list a file's audio tracks yet (WEB-12.P4)"
-          aria-label="Audio track"
-        >
-          <Icon name="audioTrack" />
-        </button>
+        {playback.usingYouTube ? (
+          <button
+            className={`btn icon ghost${playback.youtube.nativeControls ? " on" : ""}`}
+            onClick={() => void playback.youtube.setNativeControls(!playback.youtube.nativeControls).then(() => setNative((n) => !n))}
+            title="YouTube's own controls on this device: its gear sets the quality (YouTube doesn't let other sites set it)"
+            aria-label="YouTube's controls"
+            aria-pressed={playback.youtube.nativeControls}
+          >
+            <Icon name="settings" />
+          </button>
+        ) : (
+          <button
+            className="btn icon ghost"
+            disabled
+            title="Audio track: browsers don't list a file's audio tracks yet (WEB-12.P4)"
+            aria-label="Audio track"
+          >
+            <Icon name="audioTrack" />
+          </button>
+        )}
         <button
           className={`btn icon ghost${props.subtitles ? " on" : ""}`}
           disabled={props.subtitles === null}
