@@ -926,6 +926,26 @@ fieldset.plain {
 .offset-pop p {
   margin: 0;
 }
+.offset-pop {
+  width: 320px;
+}
+.picture-panel {
+  display: grid;
+  gap: 8px;
+}
+.picture-panel label.grow {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.picture-panel select {
+  width: 100%;
+}
+.picture-panel hr {
+  border: 0;
+  border-top: 1px solid var(--line, rgb(255 255 255 / 0.12));
+  margin: 4px 0 0;
+}
 
 /* ---- Viewers, menus, roles ---- */
 

@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 182 · 🟨 25 · ⬜ 85 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 186 · 🟨 26 · ⬜ 80 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -127,7 +127,9 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 6. **Playlist parity:** WEB-13.2, WEB-13.P1, WEB-13.14, WEB-13.7, WEB-13.10, WEB-14.3, WEB-13.P2.
 7. **YouTube:** WEB-14.P1, WEB-14.5 to WEB-14.10.
 8. **Subtitles:** WEB-17.P1, WEB-17.1 to WEB-17.12.
-9. **Picture and sound:** WEB-16.1 to WEB-16.6, WEB-16.P1, WEB-12.5, WEB-12.11.
+9. **Picture and sound:** WEB-16.1 to WEB-16.3, WEB-16.6 and WEB-12.11 done. Left: WEB-16.5 with WEB-16.P1 (boost: once a
+   `<video>` goes through Web Audio it can't leave, so a later link without CORS would play silent; it needs its own
+   element per item first) and WEB-12.5 (browsers have no audio track switching for most files).
 10. **Formats:** WEB-15.2 to WEB-15.5.
 11. **Platform:** WEB-12.P2, WEB-12.8, WEB-20.2, WEB-20.4, WEB-20.7, WEB-20.P4, WEB-20.P5, WEB-0.P1, WEB-0.11,
     WEB-2.3, WEB-21.P1, WEB-3.P1, WEB-3.P2, WEB-5.P1, WEB-13.21, WEB-13.22.
@@ -333,7 +335,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-12.8 | Touch gestures | C-12.8 | ⬜ |  | Not built |
 | WEB-12.9 | Buffering and end-of-file detection | C-12.9 | ✅ | `player/html5.ts:30-33` | `seeking`, or `readyState < HAVE_FUTURE_DATA` while playing |
 | WEB-12.10 | System media controls go through the screen | C-12.10 | ✅ | `ui/mediaSession.ts` | Media Session: play, pause, stop, next, previous, seek forward/back and seek-to go through the screen with the same permissions; metadata shows the item and screen. Browser test checks the metadata; media keys checked by hand |
-| WEB-12.11 | Keep the display awake while playing | C-12.11 | ⬜ |  | No Wake Lock |
+| WEB-12.11 | Keep the display awake while playing | C-12.11 | ✅ | `ui/ScreenView.tsx` (`useWakeLock`) | Screen Wake Lock while the screen plays (files, links and YouTube), released when paused, asked for again when the tab is visible; refused requests are ignored. Checked by code review on 2026-12-03, not by hand; no test (headless Chrome has no display) |
 | WEB-12.12 | Player layout | C-12.12 | 🟨 | `ui/ScreenView.tsx` (top bar, `Controls`), `ui/Viewers.tsx`, `ui/Icon.tsx` | The Windows layout: title and "N viewers \| screen \| ping ● theatre" on top, Screen settings for those who may change something there, Leave; seek row with hh:mm:ss times; the same icon buttons. Invite, Settings (read-only for viewers, with diagnostics) and Ready check moved to the Viewers tab. Audio track and subtitles are shown disabled until WEB-12.P4 and phase 17. No chapter marks: browsers don't expose a file's chapters. e2e; checked from a browser-test screenshot, not by hand |
 | WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); fixed in the review: notices and toasts move clear of the bars; a pause by anyone brings them back; a tap that wakes the bars doesn't also play or pause; not covered by a test |
 | WEB-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | ✅ | `ui/ScreenView.tsx` (`onVideoClick`) | 250 ms wait before a click toggles. e2e (a double-click sends nothing, a click sends play); checked by code review and tests on 2026-12-01, not by hand |
@@ -400,13 +402,13 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-16.1 | Zoom 50–400% with pan | C-16.1 | ⬜ |  |  |
-| WEB-16.2 | Aspect ratio override | C-16.2 | ⬜ |  |  |
-| WEB-16.3 | Fit modes | C-16.3 | ⬜ |  |  |
-| WEB-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `ui/ScreenView.tsx:418-433` | Slider and M; not remembered; UI: manual |
+| WEB-16.1 | Zoom 50–400% with pan | C-16.1 | ✅ | `core/view.ts` (`pictureBox`), `ui/ScreenView.tsx` (`PicturePanel`, `usePictureBox`) | In the Picture and sound pop-up: 5% steps; pan sliders (±100%) appear above 100%. Not for YouTube items. Unit, e2e (200% doubles the picture) |
+| WEB-16.2 | Aspect ratio override | C-16.2 | ✅ | `core/view.ts` (`ASPECTS`) | Original, 16:9, 4:3, 21:9, 2.35:1, 1:1; the `<video>` is sized with `object-fit: fill`, so an override stretches. Unit |
+| WEB-16.3 | Fit modes | C-16.3 | ✅ | `core/view.ts` (`pictureBox`) | Fit, Fit width, Fit height, Stretch, Fill (crop); it follows the box size and the video's own size. Unit (all five), e2e (Fill covers the box) |
+| WEB-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `ui/ScreenView.tsx:418-433` | Slider and M; the volume is remembered on this device (mute is not); UI: manual |
 | WEB-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | ⬜ |  |  |
-| WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | ⬜ |  |  |
-| WEB-16.7 | Local-only guarantee | C-16.7 | ✅ |  | Nothing personal is sent (no such settings exist yet) |
+| WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | 🟨 | `core/view.ts` (`viewFor`, `saveView`, `resetView`, `savedVolume`) | Zoom, pan, aspect and fit as defaults, or for one file with "Remember for this file only" (a link by its address, a file by name and length); "Reset to defaults" drops the file's override, and a second time the defaults. Volume, offset and subtitle settings are remembered as defaults only. Missing: boost acceptance (WEB-16.5). e2e |
+| WEB-16.7 | Local-only guarantee | C-16.7 | ✅ |  | Picture, volume, offset and subtitle settings stay in `localStorage`; no protocol message carries them |
 | WEB-16.P1 | Volume boost with Web Audio | Platform-only (C-16.5) | ⬜ |  | A `GainNode` after `createMediaElementSource`; links without CORS would play silent through it, so boost only local files and CORS-enabled links |
 
 ## WEB-17. Subtitles

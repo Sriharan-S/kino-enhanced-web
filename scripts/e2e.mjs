@@ -143,6 +143,41 @@ try {
     `offset applied to the target (${offsetDrift})`,
   );
   await viewer.getByRole("button", { name: "Reset", exact: true }).click();
+
+  // Picture settings (C-16.1 to C-16.3, C-16.6): Fill covers the box; it is remembered on this device; Reset undoes it.
+  await viewer.getByLabel("Fit", { exact: true }).selectOption("fill");
+  await sleep(300);
+  const filled = await viewer.evaluate(() => {
+    const box = document.querySelector(".video-box");
+    const v = box?.querySelector("video");
+    return box && v ? { bw: box.clientWidth, bh: box.clientHeight, vw: v.offsetWidth, vh: v.offsetHeight } : null;
+  });
+  check(!!filled && filled.vw >= filled.bw - 1 && filled.vh >= filled.bh - 1, `Fill covers the picture box (${JSON.stringify(filled)})`);
+  const savedView = await viewer.evaluate(() => localStorage.getItem("kino.view"));
+  check(/"fit":"fill"/.test(savedView ?? ""), `picture settings remembered (${savedView})`);
+  // An override for this file: the zoom goes there, and the defaults keep Fill at 100%.
+  await viewer.getByLabel("Remember for this file only").check();
+  await viewer.getByLabel("Zoom in percent").fill("200");
+  await sleep(300);
+  const zoomed = await viewer.evaluate(() => document.querySelector(".video-box video")?.offsetWidth ?? 0);
+  check(!!filled && zoomed > filled.vw * 1.9, `zoom 200% doubles the picture (${filled?.vw} → ${zoomed} px)`);
+  const split = await viewer.evaluate(() => ({
+    defaults: localStorage.getItem("kino.view"),
+    file: Object.keys(localStorage)
+      .filter((k) => k.startsWith("kino.view.file."))
+      .map((k) => localStorage.getItem(k))
+      .join(),
+  }));
+  check(
+    /"zoom":2,/.test(split.file) && /"zoom":1,/.test(split.defaults ?? ""),
+    `"Remember for this file only" keeps the zoom for this file (${JSON.stringify(split)})`,
+  );
+  await viewer.getByRole("button", { name: "Reset to defaults" }).click();
+  await sleep(300);
+  const back = await viewer.evaluate(() => document.querySelector(".video-box video")?.offsetWidth ?? 0);
+  check(Math.abs(back - (filled?.vw ?? 0)) < 2, `Reset to defaults drops the override: Fill at 100% again (${back} px)`);
+  await viewer.getByRole("button", { name: "Reset to defaults" }).click();
+  check((await viewer.evaluate(() => localStorage.getItem("kino.view"))) === null, "and a second time resets the defaults");
   await viewer.getByTitle("Personal sync offset").click();
   await sleep(4000);
 

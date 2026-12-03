@@ -19,6 +19,19 @@ import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
 import { StatusReporter } from "../core/sync";
 import { parseSubtitles, type Cue, type SubFormat } from "../core/subs";
 import { loadSubOffset, loadSubStyle, saveSubOffset, saveSubStyle, type SubChoice, SubtitleLayer, SubtitlesPanel } from "./Subtitles";
+import {
+  ASPECTS,
+  clampView,
+  DEFAULT_VIEW,
+  FITS,
+  pictureBox,
+  resetView,
+  saveView,
+  saveVolume,
+  savedVolume,
+  viewFor,
+  type ViewSettings,
+} from "../core/view";
 
 interface Props {
   session: ScreenSession;
@@ -82,7 +95,11 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
     box.prepend(playback.youtube.element);
     const unwatch = watchVideo(playback.video);
     const v = playback.video;
-    const follow = () => playback.youtube.setVolume(v.volume, v.muted);
+    v.volume = savedVolume();
+    const follow = () => {
+      playback.youtube.setVolume(v.volume, v.muted);
+      saveVolume(v.volume);
+    };
     v.addEventListener("volumechange", follow);
     follow();
     return () => {
@@ -125,6 +142,28 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
       playback.video.removeEventListener("playing", onPlaying);
     };
   }, [s, playback, onLeave, toast]);
+
+  // Picture settings (C-16.1 to C-16.3, C-16.6): this device only, remembered as defaults or for one file.
+  const viewKey = s.currentItem ? pictureKey(s.currentItem) : null;
+  const [picture, setPicture] = useState(() => viewFor(viewKey));
+  const shownKey = useRef(viewKey);
+  if (shownKey.current !== viewKey) {
+    shownKey.current = viewKey;
+    setPicture(viewFor(viewKey));
+  }
+  const pictureFor = s.currentItem && s.currentItem.kind !== "youtube" ? viewKey : null;
+  const changePicture = useCallback(
+    (v: Partial<ViewSettings>, perFile?: boolean) =>
+      setPicture((p) => {
+        const next = { view: clampView({ ...p.view, ...v }), perFile: perFile ?? p.perFile };
+        saveView(viewKey, next.view, next.perFile);
+        return next;
+      }),
+    [viewKey],
+  );
+  const resetPicture = useCallback(() => setPicture((p) => ({ view: resetView(viewKey, p.perFile), perFile: false })), [viewKey]);
+  usePictureBox(boxRef, playback.video, picture.view);
+  useWakeLock(s.engine.anchor?.state === "playing");
 
   const canToggle = s.can(Permissions.PlaybackToggle);
   const canSeek = s.can(Permissions.PlaybackSeek);
@@ -592,6 +631,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           onFullscreen={fullscreen}
           onChat={() => showTab("chat")}
           onPlaylist={() => showTab("playlist")}
+          picture={pictureFor ? { ...picture, change: changePicture, reset: resetPicture } : null}
         />
       </div>
 
@@ -669,6 +709,8 @@ function Controls(props: {
   onFullscreen: () => void;
   onChat: () => void;
   onPlaylist: () => void;
+  /** The picture settings, or null when they don't apply (no item, or YouTube). */
+  picture: PictureProps | null;
 }) {
   const { session: s, playback, canToggle, canSeek, canSkip } = props;
   useSubscribe(s.ticked);
@@ -852,7 +894,7 @@ function Controls(props: {
         <button className="btn icon ghost" onClick={props.onPlaylist} title="Open playlist" aria-label="Open playlist">
           <Icon name="playlist" />
         </button>
-        <OffsetControl session={s} />
+        <OffsetControl session={s} picture={props.picture} />
         <button className="btn icon ghost" onClick={props.onFullscreen} title="Fullscreen (F)" aria-label="Fullscreen">
           <Icon name={document.fullscreenElement ? "exitFullScreen" : "fullScreen"} />
         </button>
@@ -870,7 +912,7 @@ export function savedOffset(): number {
 }
 
 /** Personal sync offset (C-11.20): local only, never sent; positive plays later (for Bluetooth delay). */
-function OffsetControl({ session: s }: { session: ScreenSession }) {
+function OffsetControl({ session: s, picture }: { session: ScreenSession; picture: PictureProps | null }) {
   const [open, setOpen] = useState(false);
   const [ms, setMs] = useState(s.engine.personalOffsetMs);
   const apply = (v: number) => {
@@ -882,9 +924,9 @@ function OffsetControl({ session: s }: { session: ScreenSession }) {
   return (
     <span className="offset">
       <button
-        className={`btn icon ghost ${ms !== 0 ? "on" : ""}`}
+        className={`btn icon ghost ${ms !== 0 || (picture && !isDefaultView(picture.view)) ? "on" : ""}`}
         onClick={() => setOpen((o) => !o)}
-        title="Picture and sound: personal sync offset"
+        title="Picture and sound: zoom, aspect, fit and personal sync offset"
         aria-label="Picture and sound"
         aria-expanded={open}
       >
@@ -892,7 +934,8 @@ function OffsetControl({ session: s }: { session: ScreenSession }) {
         {ms !== 0 ? ` ${ms > 0 ? "+" : ""}${ms}` : ""}
       </button>
       {open && (
-        <div className="offset-pop card" role="dialog" aria-label="Personal sync offset">
+        <div className="offset-pop card" role="dialog" aria-label="Picture and sound">
+          {picture && <PicturePanel picture={picture} />}
           <div className="row">
             <strong className="small">Personal sync offset</strong>
             <span className="spacer" />
@@ -927,6 +970,181 @@ function OffsetControl({ session: s }: { session: ScreenSession }) {
       )}
     </span>
   );
+}
+
+interface PictureProps {
+  view: ViewSettings;
+  perFile: boolean;
+  change: (v: Partial<ViewSettings>, perFile?: boolean) => void;
+  reset: () => void;
+}
+
+const ASPECT_NAMES: Record<(typeof ASPECTS)[number], string> = {
+  original: "Original",
+  "16:9": "16:9",
+  "4:3": "4:3",
+  "21:9": "21:9",
+  "2.35:1": "2.35:1",
+  "1:1": "1:1",
+};
+const FIT_NAMES: Record<(typeof FITS)[number], string> = {
+  fit: "Fit",
+  fitWidth: "Fit width",
+  fitHeight: "Fit height",
+  stretch: "Stretch",
+  fill: "Fill (crop)",
+};
+
+const isDefaultView = (v: ViewSettings) =>
+  v.zoom === DEFAULT_VIEW.zoom && v.aspect === DEFAULT_VIEW.aspect && v.fit === DEFAULT_VIEW.fit && v.panX === 0 && v.panY === 0;
+
+/** Picture settings (C-16.1 to C-16.3, C-16.6): zoom and pan, aspect, fit; remembered as defaults or for this file. */
+function PicturePanel({ picture: p }: { picture: PictureProps }) {
+  const v = p.view;
+  return (
+    <div className="picture-panel">
+      <div className="row">
+        <strong className="small">Picture</strong>
+        <span className="spacer" />
+        <span className="mono small">{Math.round(v.zoom * 100)}%</span>
+      </div>
+      <input
+        type="range"
+        min={50}
+        max={400}
+        step={5}
+        value={Math.round(v.zoom * 100)}
+        onChange={(e) => p.change({ zoom: Number(e.target.value) / 100 })}
+        aria-label="Zoom in percent"
+      />
+      {v.zoom > 1 && (
+        <div className="row">
+          <label className="small grow">
+            Pan left–right
+            <input
+              type="range"
+              min={-100}
+              max={100}
+              value={Math.round(v.panX * 100)}
+              onChange={(e) => p.change({ panX: Number(e.target.value) / 100 })}
+            />
+          </label>
+          <label className="small grow">
+            Pan up–down
+            <input
+              type="range"
+              min={-100}
+              max={100}
+              value={Math.round(v.panY * 100)}
+              onChange={(e) => p.change({ panY: Number(e.target.value) / 100 })}
+            />
+          </label>
+        </div>
+      )}
+      <div className="row">
+        <label className="small grow">
+          Aspect
+          <select aria-label="Aspect" value={v.aspect} onChange={(e) => p.change({ aspect: e.target.value as ViewSettings["aspect"] })}>
+            {ASPECTS.map((a) => (
+              <option key={a} value={a}>
+                {ASPECT_NAMES[a]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="small grow">
+          Fit
+          <select aria-label="Fit" value={v.fit} onChange={(e) => p.change({ fit: e.target.value as ViewSettings["fit"] })}>
+            {FITS.map((f) => (
+              <option key={f} value={f}>
+                {FIT_NAMES[f]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="row">
+        <label className="small">
+          <input type="checkbox" checked={p.perFile} onChange={(e) => p.change({}, e.target.checked)} /> Remember for this file only
+        </label>
+        <span className="spacer" />
+        <button className="btn small" disabled={isDefaultView(v) && !p.perFile} onClick={p.reset}>
+          Reset to defaults
+        </button>
+      </div>
+      <p className="muted small">Only on this device. Unless remembered for this file, they are your defaults for every file.</p>
+      <hr />
+    </div>
+  );
+}
+
+/** What picture settings are remembered by: a link's address, or a file's name and length (C-16.6). */
+function pictureKey(item: Item): string {
+  return item.kind === "local" ? `${item.name}|${item.duration == null ? "" : Math.round(item.duration)}` : (item.url ?? item.id);
+}
+
+/** Sizes and places the <video> in its box from the picture settings, following the box and the video's size. */
+function usePictureBox(boxRef: React.RefObject<HTMLDivElement | null>, video: HTMLVideoElement, view: ViewSettings) {
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const place = () => {
+      const r = pictureBox(box.clientWidth, box.clientHeight, video.videoWidth, video.videoHeight, view);
+      Object.assign(video.style, {
+        position: "absolute",
+        objectFit: "fill",
+        width: `${r.width}px`,
+        height: `${r.height}px`,
+        left: `${r.left}px`,
+        top: `${r.top}px`,
+      });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    video.addEventListener("resize", place);
+    video.addEventListener("loadedmetadata", place);
+    return () => {
+      ro.disconnect();
+      video.removeEventListener("resize", place);
+      video.removeEventListener("loadedmetadata", place);
+    };
+  }, [boxRef, video, view]);
+}
+
+/**
+ * Keeps the display awake while the screen plays (C-12.11), files, links and YouTube alike; it may sleep while paused.
+ * The browser drops the lock when the tab is hidden, so it is asked for again when the tab is visible.
+ */
+function useWakeLock(playing: boolean) {
+  useEffect(() => {
+    type Lock = { release(): Promise<void> };
+    const wl = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<Lock> } }).wakeLock;
+    if (!wl || !playing) return;
+    let lock: Lock | null = null;
+    let live = true;
+    const acquire = () => {
+      if (lock || document.visibilityState !== "visible") return;
+      wl.request("screen").then(
+        (l) => {
+          if (live) lock = l;
+          else void l.release();
+        },
+        () => {}, // refused (power saving, or no permission): the display may sleep
+      );
+    };
+    const onVisibility = () => {
+      lock = null; // released by the browser while hidden
+      acquire();
+    };
+    acquire();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (lock) void lock.release();
+    };
+  }, [playing]);
 }
 
 function zoneText(zone: string, drift: number) {

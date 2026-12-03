@@ -57,6 +57,7 @@ export class YouTubePlayback implements Playback {
   readonly element: HTMLDivElement;
   private frameHost: HTMLDivElement;
   private player: YTPlayer = null;
+  private pending: YTPlayer = null;
   private init: Promise<void> | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
   private state = UNSTARTED;
@@ -89,7 +90,8 @@ export class YouTubePlayback implements Playback {
     this.init ??= loadApi().then(
       (YT) =>
         new Promise<void>((resolve) => {
-          this.player = new YT.Player(this.frameHost, {
+          // Its methods exist only once it is ready: until then it is held apart, so calls wait for load() instead.
+          const made: YTPlayer = new YT.Player(this.frameHost, {
             width: "100%",
             height: "100%",
             playerVars: {
@@ -103,7 +105,12 @@ export class YouTubePlayback implements Playback {
               origin: location.origin,
             },
             events: {
-              onReady: () => resolve(),
+              onReady: () => {
+                if (this.pending !== made) return; // rebuilt or disposed meanwhile
+                this.pending = null;
+                this.player = made;
+                resolve();
+              },
               onStateChange: (e: { data: number }) => this.onState(e.data),
               onError: (e: { data: number }) => {
                 diag.add("youtube", `error ${e.data} for ${this.requested}`);
@@ -111,6 +118,7 @@ export class YouTubePlayback implements Playback {
               },
             },
           });
+          this.pending = made;
           // Position reports; the engine reads at 250 ms and extrapolates between them.
           this.poll = setInterval(() => {
             const p = this.player;
@@ -180,13 +188,15 @@ export class YouTubePlayback implements Playback {
     if (on === this.nativeControls) return;
     this.nativeControls = on;
     this.element.classList.toggle("native", on);
-    if (!this.player) return;
+    if (!this.player && !this.pending) return;
     const id = this.requested;
     const t = this.position ?? 0;
     const playing = this.wantPlaying;
     if (this.poll) clearInterval(this.poll);
-    this.player.destroy?.();
+    this.player?.destroy?.();
+    this.pending?.destroy?.();
     this.player = null;
+    this.pending = null;
     this.init = null;
     this.frameHost.remove();
     this.frameHost = document.createElement("div");
@@ -252,7 +262,9 @@ export class YouTubePlayback implements Playback {
     if (this.poll) clearInterval(this.poll);
     if (this.blockedTimer) clearTimeout(this.blockedTimer);
     this.player?.destroy?.();
+    this.pending?.destroy?.();
     this.player = null;
+    this.pending = null;
     this.init = null;
   }
 }
