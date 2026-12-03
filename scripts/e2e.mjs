@@ -380,6 +380,17 @@ try {
     .textContent({ timeout: 5000 })
     .catch(() => null);
   check(!!pop, `the message pops up over the viewer's video (${pop})`);
+  const corner = await viewer.evaluate(() => {
+    const box = document.querySelector(".video-box")?.getBoundingClientRect();
+    const p = document.querySelector(".chat-pop")?.getBoundingClientRect();
+    return box && p
+      ? { right: Math.round(box.right - p.right), bottom: Math.round(box.bottom - p.bottom), left: Math.round(p.left - box.left) }
+      : null;
+  });
+  check(
+    !!corner && corner.right < 30 && corner.bottom < 30 && corner.left > 100,
+    `it sits at the bottom right (${JSON.stringify(corner)})`,
+  );
   await viewer.getByRole("button", { name: /^Chat/ }).click();
   const got = await viewer
     .locator(".msg .text", { hasText: "hello from the host" })

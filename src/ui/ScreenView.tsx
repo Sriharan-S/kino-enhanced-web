@@ -616,14 +616,6 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
             </div>
           )}
           {item && item.kind !== "youtube" && <SubtitleLayer cues={subCues} playback={playback} offset={subOffset} look={subLook} />}
-          <ChatPops
-            session={s}
-            pops={pops.filter((m) => !s.quiet.silenced(m.from))}
-            onOpen={() => {
-              setPops([]);
-              showTab("chat");
-            }}
-          />
           <div className="reactions-layer" aria-hidden="true">
             {floating.map((r) => (
               <div key={r.id} className="float-reaction" style={{ left: `${r.left}%` }}>
@@ -632,12 +624,23 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
               </div>
             ))}
           </div>
-          <div className="toast-stack">
-            {toasts.map((t) => (
-              <div key={t.id} className="toast">
-                {t.text}
-              </div>
-            ))}
+          {/* Bottom right: notices, and below them others' chat messages and GIFs (C-18.8). */}
+          <div className="corner-stack">
+            <div className="toast-stack">
+              {toasts.map((t) => (
+                <div key={t.id} className="toast">
+                  {t.text}
+                </div>
+              ))}
+            </div>
+            <ChatPops
+              session={s}
+              pops={pops.filter((m) => !s.quiet.silenced(m.from))}
+              onOpen={() => {
+                setPops([]);
+                showTab("chat");
+              }}
+            />
           </div>
         </div>
 
@@ -1017,33 +1020,43 @@ function OffsetControl({ session: s, picture }: { session: ScreenSession; pictur
   );
 }
 
-/** Others' messages and GIFs over the video, bottom left (C-18.8); each can mute its sender's pop-ups here. */
+/**
+ * Others' messages and GIFs over the video, bottom right (C-18.8); each can mute its sender's pop-ups here. A GIF shows
+ * on its own, with the sender's name on it, without a card behind it.
+ */
 function ChatPops({ session: s, pops, onOpen }: { session: ScreenSession; pops: ChatMessage[]; onOpen: () => void }) {
   if (pops.length === 0) return null;
   return (
     <div className="chat-pops" role="log" aria-label="New messages">
       {pops.map((m) => {
         const gif = m.kind === "gif" && m.gif && isGifLink(m.gif.url) ? m.gif : null;
+        const mute = m.from && (
+          <button
+            className="btn small ghost chat-pop-mute"
+            onClick={() => s.quiet.set(m.from!, "mute")}
+            title={`Mute pop-ups from ${m.name} (their messages stay in the chat)`}
+            aria-label={`Mute pop-ups from ${m.name}`}
+          >
+            <Icon name="mute" size={16} />
+          </button>
+        );
+        if (gif)
+          return (
+            <div key={m.id} className="chat-pop gif">
+              <button className="chat-pop-body" onClick={onOpen} title="Open chat">
+                <img src={gif.url} alt={gif.title ?? "GIF"} referrerPolicy="no-referrer" />
+                <span className="chat-pop-who">{m.name}</span>
+              </button>
+              {mute}
+            </div>
+          );
         return (
-          <div key={m.id} className={`chat-pop card ${gif ? "gif" : ""}`}>
+          <div key={m.id} className="chat-pop card">
             <button className="chat-pop-body" onClick={onOpen} title="Open chat">
               <strong>{m.name}</strong>
-              {gif ? (
-                <img src={gif.url} alt={gif.title ?? "GIF"} referrerPolicy="no-referrer" />
-              ) : (
-                <span className="chat-pop-text">{m.kind === "gif" ? "sent a GIF" : m.text}</span>
-              )}
+              <span className="chat-pop-text">{m.kind === "gif" ? "sent a GIF" : m.text}</span>
             </button>
-            {m.from && (
-              <button
-                className="btn small ghost chat-pop-mute"
-                onClick={() => s.quiet.set(m.from!, "mute")}
-                title={`Mute pop-ups from ${m.name} (their messages stay in the chat)`}
-                aria-label={`Mute pop-ups from ${m.name}`}
-              >
-                <Icon name="mute" size={16} />
-              </button>
-            )}
+            {mute}
           </div>
         );
       })}

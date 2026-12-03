@@ -7,7 +7,7 @@ About (lobby footer) and in `/version.json`.
 ## 2026-12-03
 
 - **Chat pop-ups:** while the chat isn't in view (another tab, or fullscreen), others' messages and GIFs pop up over the
-  bottom left of the video for a few seconds; click one to open the chat.
+  bottom right of the video for a few seconds (a GIF on its own, with the sender's name on it); click one to open the chat.
 - **Mute or hide someone, only for you:** from the viewers list, a pop-up or a message. Muted: no pop-ups, their
   messages stay in the chat. Hidden: their messages, GIFs and reactions aren't shown, and the viewers list shows them
   again. Nothing is sent.

@@ -450,13 +450,24 @@ button.link:hover {
   top: auto;
   bottom: 12px;
 }
-.toast-stack {
+/* Bottom right of the video: notices, then chat pop-ups (C-18.8). */
+.corner-stack {
   position: absolute;
   right: 12px;
   bottom: 12px;
+  z-index: 7;
   display: grid;
+  justify-items: end;
   gap: 6px;
-  z-index: 6;
+  max-width: min(340px, calc(100% - 24px));
+}
+.toast-stack {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.toast-stack:empty {
+  display: none;
 }
 .toast {
   padding: 8px 12px;
@@ -504,14 +515,14 @@ button.link:hover {
 }
 /* While the bars show, notices, the ready prompt and toasts move clear of them. */
 .stage:fullscreen .video-box .banner,
-.stage:fullscreen .video-box .toast-stack {
+.stage:fullscreen .video-box .corner-stack {
   transition: translate 200ms ease;
 }
 .stage:fullscreen:not(.idle) .video-box .banner:not(.bottom) {
   translate: 0 56px;
 }
 .stage:fullscreen:not(.idle) .video-box .banner.bottom,
-.stage:fullscreen:not(.idle) .video-box .toast-stack {
+.stage:fullscreen:not(.idle) .video-box .corner-stack {
   translate: 0 -96px;
 }
 .stage.idle:fullscreen,
@@ -1192,17 +1203,9 @@ button.link {
 /* ---- Chat pop-ups over the video (C-18.8) ---- */
 
 .chat-pops {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 7;
   display: grid;
+  justify-items: end;
   gap: 6px;
-  max-width: min(340px, calc(100% - 24px));
-  transition: translate 200ms ease;
-}
-.stage:fullscreen:not(.idle) .video-box .chat-pops {
-  translate: 0 -96px;
 }
 .chat-pop {
   display: flex;
@@ -1233,11 +1236,43 @@ button.link {
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* A GIF on its own: no card, the sender's name on it, mute on hover. */
+.chat-pop.gif {
+  position: relative;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.chat-pop.gif .chat-pop-body {
+  position: relative;
+}
 .chat-pop.gif img {
-  max-width: 180px;
-  max-height: 130px;
-  border-radius: 8px;
+  max-width: 200px;
+  max-height: 150px;
+  border-radius: 10px;
   display: block;
+  box-shadow: var(--shadow);
+}
+.chat-pop-who {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  font-size: 0.75rem;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.chat-pop.gif .chat-pop-mute {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgb(0 0 0 / 0.55);
+  opacity: 0;
+}
+.chat-pop.gif:hover .chat-pop-mute,
+.chat-pop.gif:focus-within .chat-pop-mute {
+  opacity: 1;
 }
 .chat-pop-mute {
   color: inherit;
@@ -1255,7 +1290,7 @@ button.link {
 @keyframes pop-in {
   from {
     opacity: 0;
-    translate: -8px 0;
+    translate: 8px 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
