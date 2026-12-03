@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 195 · 🟨 25 · ⬜ 72 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 196 · 🟨 25 · ⬜ 71 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -155,7 +155,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-2.2 | Compatibility policy | C-2.2 | ✅ | `core/protocol.ts:152-181`, `core/net.ts:199-200` | unit (`parseServerMessage` ignores unknown types); `isUsable` checks the protocol range |
-| WEB-2.3 | Contract tests against `protocol/examples` | C-2.3 | ⬜ |  | No test reads `protocol/examples` |
+| WEB-2.3 | Contract tests against `protocol/examples` | C-2.3 | ✅ | `test/contract.test.ts` | Every server example parses with its type; every client message in the spec is sent by `core/session.ts`, except `buffering` (the older form of `status`) and `reanchor` (ignored since one timeline), listed with reasons. Reads a sibling checkout of the main repo or `KINO_PROTOCOL_DIR` (set in CI's live job); skipped without it |
 | WEB-2.5 | Error envelope and fatal closes | C-2.5 | ✅ | `core/session.ts:263-270`, `ui/common.tsx:37-62` | `describeError`; close 4000 → "replaced" |
 
 ## WEB-3. Identity and connection
