@@ -231,12 +231,15 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   // (fullscreen): otherwise a double-click would send play and pause to everyone.
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A click on the picture: the <video>, or the YouTube area (its frame ignores the mouse, so the box gets it). */
-  const onPicture = (t: EventTarget) =>
-    t === playback.video ||
-    (playback.usingYouTube &&
-      t instanceof Element &&
-      !!t.closest(".yt-box, .video-box") &&
-      !t.closest(".banner, .overlay, .toast-stack, button"));
+  const onPicture = useCallback(
+    (t: EventTarget) =>
+      t === playback.video ||
+      (playback.usingYouTube &&
+        t instanceof Element &&
+        !!t.closest(".yt-box, .video-box") &&
+        !t.closest(".banner, .overlay, .toast-stack, button")),
+    [playback],
+  );
   const onVideoClick = useCallback(
     (e: React.MouseEvent) => {
       if (!onPicture(e.target)) return;
@@ -254,7 +257,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
         togglePlay("click on the video");
       }, DOUBLE_CLICK_MS);
     },
-    [playback, togglePlay],
+    [onPicture, togglePlay],
   );
   useEffect(() => () => void (clickTimer.current && clearTimeout(clickTimer.current)), []);
 

@@ -87,7 +87,7 @@ function parseAss(text: string): Cue[] {
 
 /** Reads a subtitle file. Cues come out sorted by start time. */
 export function parseSubtitles(text: string, format: SubFormat): Cue[] {
-  const cues = format === "ass" ? parseAss(text) : parseSrtVtt(text.replace(/^﻿/, ""));
+  const cues = format === "ass" ? parseAss(text) : parseSrtVtt(text.replace(/^\uFEFF/, ""));
   return cues.sort((a, b) => a.start - b.start);
 }
 

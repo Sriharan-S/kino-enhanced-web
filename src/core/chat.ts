@@ -9,11 +9,14 @@ export const REACTION_MS = 3000;
 
 /** What the theatre will accept: trimmed, control characters dropped (newlines kept), blank-line runs collapsed. */
 export function cleanChatText(text: string): string {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return (
+    text
+      .replace(/\r\n?/g, "\n")
+      // eslint-disable-next-line no-control-regex -- removing control characters is the point
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim()
+  );
 }
 
 /** Same allow list as the theatre: https GIF links from GIPHY, Tenor or KLIPY media hosts, default port, no user info. */

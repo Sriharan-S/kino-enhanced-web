@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 194 · 🟨 25 · ⬜ 73 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 195 · 🟨 25 · ⬜ 72 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -148,7 +148,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-0.8 | CI on every push and pull request | C-0.8 | ✅ | `.github/workflows/ci.yml` | Typecheck, format, unit, build; then live and e2e against `wrangler dev` from the main repo |
 | WEB-0.9 | Roadmaps: this file and one per platform repo | C-0.9 | ✅ | this file |  |
 | WEB-0.11 | Changelog per released client | C-0.11 | ✅ | `CHANGELOG.md` | An entry per production deployment that changes behaviour; About links it. No release notes (the web has no releases) |
-| WEB-0.P1 | Linter: ESLint with the React hooks rules, in `npm run check` and CI | Platform-only (C-0.7) | ⬜ | `package.json` | The old checklist (18.1) said "lint"; only typecheck and Prettier exist |
+| WEB-0.P1 | Linter: ESLint with the React hooks rules, in `npm run check` and CI | Platform-only (C-0.7) | ✅ | `eslint.config.js`, `package.json` (`lint`), `.github/workflows/ci.yml` | ESLint and typescript-eslint recommended rules, rules of hooks and exhaustive dependencies as errors; the first run found one missing dependency (the picture click test, harmless) |
 
 ## WEB-2. Protocol and contract tests
 
