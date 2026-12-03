@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 200 · 🟨 27 · ⬜ 69 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 200 · 🟨 28 · ⬜ 68 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -484,7 +484,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-21.3 | Live tests against a real theatre in CI | C-21.3 | ✅ | `test/live.test.ts`, `.github/workflows/ci.yml` | CI starts `wrangler dev` from the main repo and sets `KINO_THEATRE` |
 | WEB-21.4 | Browser end-to-end test in CI | C-21.4 | ✅ | `scripts/e2e.mjs` | Chrome only (WEB-21.P1) |
 | WEB-21.5 | UI test suite per client | C-21.5 | 🟨 | `scripts/e2e.mjs` | e2e covers create, open, join, play, seek, pause and leave only |
-| WEB-21.6 | Release test checklist per platform | C-21.6 | ⬜ |  | The manual part of the definition of done, written down |
+| WEB-21.6 | Release test checklist per platform | C-21.6 | 🟨 | `RELEASE-CHECKLIST.md` | Written (open, screens, playback and a 5-minute sync check, chat, subtitles, YouTube, leave) with a record table; not yet run for a deployment |
 | WEB-21.7 | Cross-platform sync test | C-21.7 | ⬜ |  | Sub-tasks below |
 | WEB-21.7.1 | Test plan and matrix | C-21.7.1 | ⬜ |  |  |
 | WEB-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | ⬜ |  |  |
