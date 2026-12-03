@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 186 · 🟨 26 · ⬜ 80 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 188 · 🟨 25 · ⬜ 79 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -130,7 +130,9 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 9. **Picture and sound:** WEB-16.1 to WEB-16.3, WEB-16.6 and WEB-12.11 done. Left: WEB-16.5 with WEB-16.P1 (boost: once a
    `<video>` goes through Web Audio it can't leave, so a later link without CORS would play silent; it needs its own
    element per item first) and WEB-12.5 (browsers have no audio track switching for most files).
-10. **Formats:** WEB-15.2 to WEB-15.5.
+10. **Formats:** WEB-15.2 and WEB-15.3 done. Left: WEB-15.4 (remux MKV for browsers that can't open it: a Matroska
+    demuxer and fragmented MP4 muxer in a worker, through MSE) and WEB-15.5 (decode AC-3, E-AC-3 and DTS ourselves and
+    play them in step with the picture); both are large and Chrome and Edge already open MKV.
 11. **Platform:** WEB-12.P2, WEB-12.8, WEB-20.2, WEB-20.4, WEB-20.7, WEB-20.P4, WEB-20.P5, WEB-0.P1, WEB-0.11,
     WEB-2.3, WEB-21.P1, WEB-3.P1, WEB-3.P2, WEB-5.P1, WEB-13.21, WEB-13.22.
 
@@ -393,8 +395,8 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-15.2 | Unsupported formats: a message that names the codec | C-15.2 | 🟨 | `player/controller.ts:140-155` | "This browser can't play this file (format or codec not supported)"; doesn't name the codec |
-| WEB-15.3 | Web: know what this browser can play | C-15.3 | ⬜ |  |  |
+| WEB-15.2 | Unsupported formats: a message that names the codec | C-15.2 | ✅ | `core/formats.ts` (`playProblem`), `player/controller.ts` (`onError`) | Names the container or codec ("This file's audio is DTS, which this browser can't decode…") and says what to do (another copy, Chrome or Edge, Kino for Windows); a file that then fails to load shows that message until the item changes, and the viewer shows as having no file. Unit, e2e |
+| WEB-15.3 | Web: know what this browser can play | C-15.3 | ✅ | `core/formats.ts` (`probeMedia`, `thisBrowser`), `player/controller.ts` (`read`) | When a file is added, matched or chosen, a small reader takes the codec ids from the header (MP4/MOV sample entries and `esds`, Matroska/WebM `Tracks`; AVI, MPEG-TS, WMV and FLV by their first bytes), reading slices, never the whole file, and asks `MediaSource.isTypeSupported` and `canPlayType`; a warning stays until dismissed and comes back while that file is current. No dependency (mp4box.js isn't needed for codec ids). `decodingInfo` isn't asked: it needs the picture size and frame rate, which the reader doesn't take. Unknown codecs get the benefit of the doubt. Unit, e2e (DTS in an MKV, in real Chrome) |
 | WEB-15.4 | Web: remux unsupported containers (MKV → fragmented MP4) | C-15.4 | ⬜ |  |  |
 | WEB-15.5 | Web: decode unsupported audio (AC-3, E-AC-3, DTS) | C-15.5 | ⬜ |  |  |
 

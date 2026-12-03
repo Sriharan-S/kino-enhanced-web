@@ -509,6 +509,25 @@ try {
   check(/Matched 1 of 1 items/.test(matchedText ?? ""), `Match my files says how many matched (${matchedText})`);
   check((await viewer.locator(".side .list-item").count()) === 2, "matching adds nothing to the playlist");
 
+  // Formats (C-15.2, C-15.3): a file this browser can't play is named as such when it is offered, not at play time.
+  // An MKV whose audio is DTS: the header is enough for the check.
+  const ebml = (id, body) => Buffer.concat([Buffer.from(id), Buffer.from([0x80 | body.length]), body]);
+  const track = (type, codec) => ebml([0xae], Buffer.concat([ebml([0x83], Buffer.from([type])), ebml([0x86], Buffer.from(codec))]));
+  const dtsMkv = Buffer.concat([
+    ebml([0x1a, 0x45, 0xdf, 0xa3], ebml([0x42, 0x82], Buffer.from("matroska"))),
+    Buffer.from([0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
+    ebml([0x16, 0x54, 0xae, 0x6b], Buffer.concat([track(1, "V_MPEG4/ISO/AVC"), track(2, "A_DTS")])),
+  ]);
+  const [fc] = await Promise.all([viewer.waitForEvent("filechooser"), viewer.getByRole("button", { name: "Match my files…" }).click()]);
+  await fc.setFiles({ name: "film.mkv", mimeType: "video/x-matroska", buffer: dtsMkv });
+  const warning = await viewer
+    .locator(".format-warning")
+    .textContent({ timeout: 20_000 })
+    .catch(() => null);
+  check(/audio is DTS, which this browser can't decode/.test(warning ?? ""), `a file with DTS audio is named when offered (${warning})`);
+  await viewer.locator(".format-warning").getByRole("button", { name: "Dismiss" }).click();
+  check((await viewer.locator(".format-warning").count()) === 0, "the format warning can be dismissed");
+
   // Subtitles (C-17): the host loads an SRT and shares it; it shows over the host's picture, and the viewer picks the
   // shared file and sees it too.
   await host.getByRole("button", { name: "Subtitles", exact: true }).click();

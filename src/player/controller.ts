@@ -4,6 +4,7 @@ import { diag, markKinoAction } from "../core/diag";
 import { autoMap, compare, isMediaFile, type LocalFile, type MatchKind, naturalCompare, probeDuration, youTubeId } from "../core/media";
 import { type Item, Permissions } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
+import { fileProblemOf } from "../core/formats";
 import { matchesVideo, subFormatOf } from "../core/subs";
 import { DEFAULT_SETTINGS, YOUTUBE_SETTINGS } from "../core/sync";
 import type { PlaybackSwitch } from "./switch";
@@ -74,6 +75,11 @@ export class MediaController {
   /** Shown in the UI while files are being read, or when an item can't play here. */
   notice: string | null = null;
   error: string | null = null;
+  /** Why files just added or chosen may not play in this browser (C-15.3); stays until dismissed. */
+  formatWarning: string | null = null;
+  /** What each file read so far can't do here, by file key (null: it should play). */
+  private formatProblems = new Map<string, string | null>();
+  private dismissedFormat = new Set<string>();
   onChange: () => void = () => {};
 
   constructor(
@@ -285,7 +291,9 @@ export class MediaController {
     const code = v.error?.code ?? null;
     diag.add("media", `error code=${code} ${v.error?.message ?? ""}`);
     const link = item?.kind === "url" ? item.url : undefined;
-    const message = link ? linkProblem(code) : fileProblem(code);
+    // A file whose codec is known to be the problem says so by name (C-15.2).
+    const known = !link && this.loadingSource ? this.formatProblems.get(this.loadingSource) : null;
+    const message = link ? linkProblem(code) : (known ?? fileProblem(code));
     const source = this.loadingSource;
     if (source) this.failed = { source, message };
     this.error = message;
@@ -333,12 +341,18 @@ export class MediaController {
       if (!known) {
         this.notice = media.length > 1 ? `Reading ${i + 1} of ${media.length}: ${f.name}` : `Reading ${f.name}…`;
         this.onChange();
-        known = { key, name: f.name, duration: await probeDuration(f), file: f };
-        this.candidates.push(known);
+        known = await this.read(f, key);
       }
       offered.push(known);
     }
     this.notice = null;
+    const troubled = offered.filter((f) => this.formatProblems.get(f.key));
+    if (troubled.length) {
+      const first = troubled[0]!;
+      const why = this.formatProblems.get(first.key)!;
+      this.formatWarning =
+        offered.length === 1 ? why : `${troubled.length} of these files may not play in this browser. ${first.name}: ${why}`;
+    }
     const s = this.session;
     if (addToPlaylist && s.can(Permissions.PlaylistAdd)) {
       this.mapping = autoMap(s.playlist, this.candidates, this.manual);
@@ -384,6 +398,31 @@ export class MediaController {
     }, 6000);
   }
 
+  /** Reads a file's length and what it holds, and keeps it for matching. */
+  private async read(file: File, key: string): Promise<LocalFile> {
+    const [duration, problem] = await Promise.all([probeDuration(file), fileProblemOf(file)]);
+    if (problem) diag.add("media", `format: ${problem}`);
+    this.formatProblems.set(key, problem);
+    const known = { key, name: file.name, duration, file };
+    this.candidates.push(known);
+    return known;
+  }
+
+  /** The current item's file can't fully play here (C-15.3), unless the viewer dismissed that. */
+  get currentFormatProblem(): string | null {
+    const item = this.session.currentItem;
+    const f = item?.kind === "local" ? this.mapping.get(item.id) : undefined;
+    return f && !this.dismissedFormat.has(f.key) ? (this.formatProblems.get(f.key) ?? null) : null;
+  }
+
+  dismissFormatWarning() {
+    const item = this.session.currentItem;
+    const f = item?.kind === "local" ? this.mapping.get(item.id) : undefined;
+    if (f && (!this.formatWarning || this.formatWarning === this.formatProblems.get(f.key))) this.dismissedFormat.add(f.key);
+    this.formatWarning = null;
+    this.onChange();
+  }
+
   /** "This is my copy": a manual pick wins over automatic matching. */
   async pickFor(itemId: string, file: File) {
     const key = fileKey(file);
@@ -391,8 +430,7 @@ export class MediaController {
     if (!known) {
       this.notice = `Reading ${file.name}…`;
       this.onChange();
-      known = { key, name: file.name, duration: await probeDuration(file), file };
-      this.candidates.push(known);
+      known = await this.read(file, key);
       this.notice = null;
     }
     this.manual.set(itemId, known);

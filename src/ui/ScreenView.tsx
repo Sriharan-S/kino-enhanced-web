@@ -568,6 +568,14 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
           ) : null}
 
           {controller.notice && <div className="banner bottom">{controller.notice}</div>}
+          {!controller.error && (controller.formatWarning ?? controller.currentFormatProblem) && (
+            <div className="banner bottom format-warning" role="status">
+              <span>⚠ {controller.formatWarning ?? controller.currentFormatProblem}</span>
+              <button className="btn small ghost" onClick={() => controller.dismissFormatWarning()} aria-label="Dismiss">
+                ✕
+              </button>
+            </div>
+          )}
           {s.fileMismatch && !controller.error && (
             <div className="banner bottom" style={{ borderColor: "var(--warn)" }}>
               ⚠ Your file's length differs from the host's; it may not line up.
