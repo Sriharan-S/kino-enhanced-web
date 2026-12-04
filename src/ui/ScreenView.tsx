@@ -50,6 +50,8 @@ interface Props {
   theatre: TheatreEntry;
   playback: PlaybackSwitch;
   onLeave: (reason?: string) => void;
+  /** A file that was playing alone (C-13.22), offered to this screen once, as `carryIntoScreen` (core/solo.ts) says. */
+  carry?: { file: File; addToPlaylist: boolean; openNow: boolean } | null;
 }
 
 /** Chat pop-ups shown at once over the video (C-18.8). */
@@ -64,7 +66,7 @@ const HIDE_CONTROLS_MS = 3000;
 /** Held seek keys step at most this often. */
 const SEEK_REPEAT_MS = 250;
 
-export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
+export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Props) {
   const controller = useMemo(() => new MediaController(s, playback), [s, playback]);
   const [, setVersion] = useState(0);
   const [tab, setTab] = useState<"viewers" | "playlist" | "chat">("viewers");
@@ -108,6 +110,13 @@ export function ScreenView({ session: s, theatre, playback, onLeave }: Props) {
   useEffect(() => {
     controller.onChange = () => setVersion((v) => v + 1);
     return () => controller.dispose();
+  }, [controller]);
+  // A file opened alone before this screen: offered once, with "open now" (added only to an empty playlist).
+  const carried = useRef(carry);
+  useEffect(() => {
+    const c = carried.current;
+    carried.current = null;
+    if (c) void controller.offerFiles([c.file], c.addToPlaylist, c.openNow);
   }, [controller]);
 
   // Mount the shared <video> element.
@@ -1120,7 +1129,7 @@ function ChatPops({ session: s, pops, onOpen }: { session: ScreenSession; pops: 
   );
 }
 
-interface PictureProps {
+export interface PictureProps {
   view: ViewSettings;
   perFile: boolean;
   change: (v: Partial<ViewSettings>, perFile?: boolean) => void;
@@ -1143,11 +1152,11 @@ const FIT_NAMES: Record<(typeof FITS)[number], string> = {
   fill: "Fill (crop)",
 };
 
-const isDefaultView = (v: ViewSettings) =>
+export const isDefaultView = (v: ViewSettings) =>
   v.zoom === DEFAULT_VIEW.zoom && v.aspect === DEFAULT_VIEW.aspect && v.fit === DEFAULT_VIEW.fit && v.panX === 0 && v.panY === 0;
 
 /** Picture settings (C-16.1 to C-16.3, C-16.6): zoom and pan, aspect, fit; remembered as defaults or for this file. */
-function PicturePanel({ picture: p }: { picture: PictureProps }) {
+export function PicturePanel({ picture: p }: { picture: PictureProps }) {
   const v = p.view;
   return (
     <div className="picture-panel">
@@ -1265,7 +1274,7 @@ function useResume(s: ScreenSession, playback: PlaybackSwitch, key: string | nul
 }
 
 /** Sizes and places the <video> in its box from the picture settings, following the box and the video's size. */
-function usePictureBox(boxRef: React.RefObject<HTMLDivElement | null>, video: HTMLVideoElement, view: ViewSettings) {
+export function usePictureBox(boxRef: React.RefObject<HTMLDivElement | null>, video: HTMLVideoElement, view: ViewSettings) {
   useEffect(() => {
     const box = boxRef.current;
     if (!box) return;
@@ -1297,7 +1306,7 @@ function usePictureBox(boxRef: React.RefObject<HTMLDivElement | null>, video: HT
  * Keeps the display awake while the screen plays (C-12.11), files, links and YouTube alike; it may sleep while paused.
  * The browser drops the lock when the tab is hidden, so it is asked for again when the tab is visible.
  */
-function useWakeLock(playing: boolean) {
+export function useWakeLock(playing: boolean) {
   useEffect(() => {
     type Lock = { release(): Promise<void> };
     const wl = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<Lock> } }).wakeLock;
@@ -1667,7 +1676,7 @@ function LinkDialog({
 const PLAYLIST_ROW = "application/x-kino-item";
 
 /** Dropped files, and the top-level media of dropped folders (C-13.2, WEB-13.P1). */
-async function droppedFiles(dt: DataTransfer): Promise<File[]> {
+export async function droppedFiles(dt: DataTransfer): Promise<File[]> {
   const entries = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
   if (!entries.some((e) => e.isDirectory)) return [...dt.files];
   const out: File[] = [];

@@ -994,6 +994,69 @@ try {
     );
   check(told, 'the viewer returns to the lobby with "The host closed the screen."');
   check((await fetch(`${theatre}/resolve/${code2}`)).status === 404, "a closed screen's code no longer resolves");
+
+  // Watching alone (C-13.22): a file plays without a screen, resumes where it was left, and goes into a new screen.
+  const solo = await open("Solo");
+  await solo.goto(`${app}/${q}`);
+  await solo.evaluate(() => localStorage.setItem("kino.resume", JSON.stringify({ "Solo Clip.webm|90": { pos: 30, at: Date.now() } })));
+  await solo.getByRole("button", { name: "Play a link" }).click();
+  await solo.getByRole("textbox", { name: "Link", exact: true }).fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  check((await solo.getByText("YouTube videos play only in a screen.").count()) === 1, "a YouTube link alone is refused, with the reason");
+  await solo.getByRole("button", { name: "Cancel", exact: true }).click();
+  const [soloChooser] = await Promise.all([
+    solo.waitForEvent("filechooser"),
+    solo.locator(".alone-line").getByRole("button", { name: "Open a file" }).click(),
+  ]);
+  await soloChooser.setFiles({ name: "Solo Clip.webm", mimeType: "video/webm", buffer: video });
+  await solo.locator(".alone .topbar").waitFor({ timeout: 10_000 });
+  const soloTop = (await solo.locator(".alone .topbar .top-left").textContent()) ?? "";
+  check(/Solo Clip\.webm/.test(soloTop) && /Not in a screen/.test(soloTop), `alone: the file's name and "Not in a screen" (${soloTop})`);
+  const resumed = await solo
+    .locator(".toast")
+    .filter({ hasText: "Resumed at" })
+    .textContent({ timeout: 10_000 })
+    .catch(() => null);
+  check(resumed === "Resumed at 0:30 · Home restarts", `alone: the saved position is applied (${resumed})`);
+  await sleep(1500);
+  const soloAt = await solo.evaluate(() => ({
+    t: document.querySelector("video").currentTime,
+    paused: document.querySelector("video").paused,
+  }));
+  check(soloAt.t >= 29 && !soloAt.paused, `alone: playing from 0:30 (${soloAt.t.toFixed(2)} s, ${soloAt.paused ? "paused" : "playing"})`);
+  await solo.locator("body").press("Home");
+  await sleep(300);
+  const restarted = await solo.evaluate(() => document.querySelector("video").currentTime);
+  check(restarted < 3, `alone: Home restarts (${restarted.toFixed(2)} s)`);
+  check(
+    (await solo.getByRole("button", { name: "Next item" }).isDisabled()) &&
+      (await solo.getByRole("button", { name: "Previous item" }).isDisabled()),
+    "alone: previous and next are off",
+  );
+  check((await solo.getByRole("button", { name: "Open chat" }).count()) === 0, "alone: no chat or playlist");
+  await solo.getByRole("button", { name: "Lobby", exact: true }).click();
+  const aloneLine =
+    (await solo
+      .locator(".alone-line")
+      .textContent({ timeout: 5000 })
+      .catch(() => null)) ?? "";
+  check(/Playing alone:\s*Solo Clip\.webm/.test(aloneLine), `back in the lobby, the file stays open (${aloneLine})`);
+  await solo.getByRole("button", { name: /Create a screen/ }).click();
+  await solo.getByPlaceholder("Movie night").fill("Alone e2e");
+  await solo.locator(".dialog .actions .primary").click();
+  await solo.locator(".topbar .screen-name").waitFor({ timeout: 15_000 });
+  const carried = await solo
+    .locator(".topbar .title")
+    .filter({ hasText: "Solo Clip.webm" })
+    .waitFor({ timeout: 15_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(carried, "a new screen starts with the file that was playing alone");
+  check(/Playlist \(1\)/.test((await solo.locator(".side .tabs").textContent()) ?? ""), "as its first and only item");
+  await solo.waitForFunction(() => document.querySelector("video")?.readyState >= 1, null, { timeout: 15_000 });
+  check(true, "and it is loaded as this viewer's copy");
+  await solo.getByRole("button", { name: "Leave", exact: true }).click();
 } catch (e) {
   annotate(`stopped: ${e?.message ?? e}`);
   throw e;

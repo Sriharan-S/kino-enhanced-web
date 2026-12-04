@@ -251,6 +251,25 @@ label.check {
   letter-spacing: 0.12em;
   font-family: ui-monospace, Consolas, monospace;
 }
+/* Watch alone (C-13.22): one line under the create and join card. */
+.alone-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: -6px 4px 16px;
+}
+.alone-name {
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A file dragged over the lobby: the whole page takes it. */
+.overlay.drop.page-drop {
+  position: fixed;
+  z-index: 40;
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -738,6 +757,10 @@ button.link:hover {
   }
   .volume {
     width: 64px;
+  }
+  .screen.no-side {
+    grid-template-rows: 1fr;
+    height: 100%;
   }
 }
 

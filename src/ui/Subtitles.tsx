@@ -96,7 +96,7 @@ export function SubtitlesPanel({
   onOffset,
   onClose,
 }: {
-  session: ScreenSession;
+  session: ScreenSession | null; // null when watching alone: nothing to share
   itemId: string;
   choice: SubChoice;
   onChoose: (c: SubChoice) => void;
@@ -112,17 +112,17 @@ export function SubtitlesPanel({
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const shared = s.subs.filter((x) => x.itemId === itemId);
-  const canShare = s.can(Permissions.SubtitlesShare);
-  const sel = choice.kind === "shared" ? s.subs.find((x) => x.id === choice.id) : undefined;
-  const mayUnshare = (m: SubMeta | undefined) => !!m && (m.from === s.self?.id || canShare);
+  const shared = s?.subs.filter((x) => x.itemId === itemId) ?? [];
+  const canShare = !!s?.can(Permissions.SubtitlesShare);
+  const sel = choice.kind === "shared" ? s?.subs.find((x) => x.id === choice.id) : undefined;
+  const mayUnshare = (m: SubMeta | undefined) => !!m && (m.from === s?.self?.id || canShare);
 
   const pick = async (file: File) => {
     setStatus(null);
     try {
       const sub = await readSubtitleFile(file);
       onChoose({ kind: "own", name: sub.name, cues: sub.cues });
-      if (share && canShare) {
+      if (share && canShare && s) {
         setBusy(true);
         await s.shareSubtitle(itemId, sub.name, sub.format, sub.bytes);
         setStatus(`Shared ${sub.name} with everyone.`);
@@ -206,7 +206,7 @@ export function SubtitlesPanel({
           <button
             className="btn small"
             onClick={() => {
-              s.unshareSubtitle(sel!.id);
+              s?.unshareSubtitle(sel!.id);
               onChoose({ kind: "off" });
               setStatus(`Stopped sharing ${sel!.name}.`);
             }}

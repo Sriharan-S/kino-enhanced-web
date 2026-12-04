@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 201 · 🟨 28 · ⬜ 65 · ⏸ 3 · — 1 (every row below, platform-only items and the design phase included).
+Rows: ✅ 204 · 🟨 28 · ⬜ 62 · ⏸ 3 · — 1 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -76,7 +76,7 @@ Found in this audit:
 | 19 | Hardware media keys act on the `<video>` directly, so the engine immediately undoes them; there is no Media Session integration. | WEB-12.10 |
 | 20 | No Screen Wake Lock, so a phone or laptop may dim or sleep mid-film. | WEB-12.11 |
 | 21 | "Open now" works only when nothing is playing; otherwise files and links are appended. | WEB-13.10 |
-| 22 | No resume positions and no playback outside a screen. | WEB-13.21, WEB-13.22 |
+| 22 | No resume positions and no playback outside a screen. Since fixed: positions are saved and offered in a screen, and a file or link plays alone with resume (2026-12-04). | WEB-13.21, WEB-13.22 |
 | 23 | YouTube items are named "YouTube {id}" instead of their title. | WEB-14.9 |
 | 24 | Playback errors say "format or codec not supported" without naming the codec, and there is no check when a file is added. | WEB-15.2, WEB-15.3 |
 | 25 | No volume boost above 100% (owner decision, 2026-12-04: the web won't have one). | WEB-16.5 |
@@ -160,15 +160,15 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-3.1 | Display name, 1–32 characters, saved locally | C-3.1 | ✅ | `ui/App.tsx:12,195-200,258-282` | `kino.name` in local storage; asked before the first create or join; trimmed, at most 32 |
-| WEB-3.2 | Change the display name at any time | C-3.2 | 🟨 | `ui/Lobby.tsx:72` | Rename only in the lobby; applies on the next join |
+| WEB-3.1 | Display name, 1–32 characters, saved locally | C-3.1 | ✅ | `ui/App.tsx:14,234-239,298-336` | `kino.name` in local storage; asked before the first create or join; trimmed, at most 32 |
+| WEB-3.2 | Change the display name at any time | C-3.2 | 🟨 | `ui/Lobby.tsx:108` | Rename only in the lobby; applies on the next join |
 | WEB-3.3 | Device secret | C-3.3 | ✅ | `core/identity.ts:15-23` | UI: manual. `kino.device` (or `kino.device.<profile>`) in local storage |
 | WEB-3.4 | Per-screen token | C-3.4 | ✅ | `core/identity.ts:31-33` | live (every session joins with it) |
 | WEB-3.5 | Reconnect restores everything | C-3.5 | ✅ | `core/session.ts:273-308` | live (`private screens need the password; members rejoin without it`) |
 | WEB-3.6 | Host ownership by owner token (one-time claim) | C-3.6 | ✅ | `core/session.ts:161-166` | live |
 | WEB-3.7 | Automatic reconnect after a network drop | C-3.7 | ✅ | `core/session.ts` (`reconnectLoop`) | Delays 300 ms, 1 s, 2 s, 3 s, 5 s for 60 s; asks `/resolve` to tell a closed screen from a network failure; full 8-sample clock burst after the reconnect. Live test: `reconnects silently after a network drop` |
 | WEB-3.8 | One live session per viewer | C-3.8 | ✅ | `core/session.ts:265-267` | "You joined this screen from another tab or device" |
-| WEB-3.9 | Profiles: separate identities on one device | C-3.9 | ✅ | `ui/App.tsx:14`, `core/identity.ts:15` | `?profile=<name>`; UI: manual |
+| WEB-3.9 | Profiles: separate identities on one device | C-3.9 | ✅ | `ui/App.tsx:16`, `core/identity.ts:15` | `?profile=<name>`; UI: manual |
 | WEB-3.P1 | Warn before a second tab of the same profile replaces the first | Platform-only | ✅ | `core/tabs.ts`, `ui/App.tsx` (`withName`, `otherTab`) | `BroadcastChannel` per profile: before joining or creating, other tabs in a screen answer within 200 ms; "Use this tab" or Cancel, and how to use `?profile=`. e2e (a second page in the host's browser) |
 | WEB-3.P2 | Blocked storage: say that identity won't persist | Platform-only | ✅ | `core/net.ts` (`storageWorks`), `ui/App.tsx` | The lobby says so at start (a new viewer each time, nothing kept). Checked by code review on 2026-12-03, not by hand; no test |
 
@@ -180,38 +180,38 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-4.2 | Parallel `/info` probes and theatre latency | C-4.2 | 🟨 | `core/net.ts:228-246` | No automated test of `probeAll` or `fastest` |
 | WEB-4.3 | Incompatible theatres are unusable, and say why | C-4.3 | 🟨 | `core/net.ts` (`probeProblem`), `ui/Lobby.tsx` | Lobby strip and Create say "needs a newer version of Kino (reload the page)"; unit-tested. UI not yet checked by hand |
 | WEB-4.4 | Unavailable theatres greyed out and not usable for create | C-4.4 | 🟨 | `ui/Lobby.tsx` | Unusable theatres are disabled in Create with the reason; Create is blocked with "No theatre is available right now" when none is usable; Refresh re-measures pings. UI not yet checked by hand |
-| WEB-4.5 | Create suggests the fastest usable theatre | C-4.5 | ✅ | `ui/Lobby.tsx:239,291` | "Automatic (name, ping)" preselected; UI: manual |
+| WEB-4.5 | Create suggests the fastest usable theatre | C-4.5 | ✅ | `ui/Lobby.tsx:323,375` | "Automatic (name, ping)" preselected; UI: manual |
 | WEB-4.6 | Unified lobby across theatres | C-4.6 | ✅ | `core/net.ts:248-316` | unit (`mergeLobbies`) |
-| WEB-4.7 | Listing fields | C-4.7 | ✅ | `ui/Lobby.tsx:174-191` | Theatre name as text; UI: manual |
+| WEB-4.7 | Listing fields | C-4.7 | ✅ | `ui/Lobby.tsx:242-259` | Theatre name as text; UI: manual |
 | WEB-4.8 | "Now playing" in the listing (host setting) | C-4.8 | ⬜ |  | Not in the protocol yet |
-| WEB-4.10 | Refresh and ping cadence | C-4.10 | 🟨 | `ui/Lobby.tsx:37-49,144` | Refresh fetches `/lobby` only; pings are measured once, when the lobby mounts |
+| WEB-4.10 | Refresh and ping cadence | C-4.10 | 🟨 | `ui/Lobby.tsx:46-60,212` | Refresh fetches `/lobby` only; pings are measured once, when the lobby mounts |
 | WEB-4.11 | Partial results with a 3 s per-theatre timeout | C-4.11 | ✅ | `core/net.ts` (`THEATRE_TIMEOUT_MS`) | 3 s for `/info`, `/lobby` and `/resolve` |
 | WEB-4.12 | Sort, filter and search | C-4.12 | ✅ | `core/net.ts:320-342` | unit (`unified lobby`) |
-| WEB-4.13 | Loading and empty states | C-4.13 | ✅ | `ui/Lobby.tsx:164-172` | UI: manual |
-| WEB-4.14 | Full screens shown as full and not joinable | C-4.14 | ✅ | `ui/Lobby.tsx:175-177` | unit (full screens sort last); full rows are disabled |
+| WEB-4.13 | Loading and empty states | C-4.13 | ✅ | `ui/Lobby.tsx:232-240` | UI: manual |
+| WEB-4.14 | Full screens shown as full and not joinable | C-4.14 | ✅ | `ui/Lobby.tsx:243-245` | unit (full screens sort last); full rows are disabled |
 
 ## WEB-5. Screens: create, join, leave, settings, lifecycle
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-5.1 | Terminology in the UI | C-5.1 | ✅ |  | Theatre, Screen, Host, Co-host, Viewer |
-| WEB-5.2 | Create a screen | C-5.2 | ✅ | `ui/Lobby.tsx:222-314` | e2e (create), live |
+| WEB-5.2 | Create a screen | C-5.2 | ✅ | `ui/Lobby.tsx:290-398` | e2e (create), live |
 | WEB-5.2.1 | Name required, 1–64 | C-5.2.1 | ✅ |  | UI: manual |
 | WEB-5.2.2 | Public or private, password required for private | C-5.2.2 | ✅ |  | live |
 | WEB-5.2.3 | "Hide from lobby" shown only when private | C-5.2.3 | ✅ |  | UI: manual |
 | WEB-5.2.4 | Max viewers 2–25, default 10 | C-5.2.4 | ✅ |  | UI: manual |
 | WEB-5.3 | Internal screen ID never shown | C-5.3 | ✅ |  | UI: manual |
-| WEB-5.5 | Join from the lobby | C-5.5 | ✅ | `ui/Lobby.tsx:54-59` | Resolves first; refreshes the lobby if the screen is gone |
+| WEB-5.5 | Join from the lobby | C-5.5 | ✅ | `ui/Lobby.tsx:65-95` | Resolves first; refreshes the lobby if the screen is gone |
 | WEB-5.7 | Snapshot on join | C-5.7 | ✅ | `core/session.ts:244-261` | live |
-| WEB-5.8 | Leave frees the seat at once | C-5.8 | ✅ | `core/session.ts:475-486`, `ui/App.tsx:188-193` | e2e (viewer leaves; the host's list updates); `pagehide` also leaves |
-| WEB-5.9 | 60 s reconnect grace, shown to others | C-5.9 | ✅ | `ui/ScreenView.tsx:477,496-497` | "reconnecting…", dimmed; UI: manual |
+| WEB-5.8 | Leave frees the seat at once | C-5.8 | ✅ | `core/session.ts:475-486`, `ui/App.tsx:227-232` | e2e (viewer leaves; the host's list updates); `pagehide` also leaves |
+| WEB-5.9 | 60 s reconnect grace, shown to others | C-5.9 | ✅ | `ui/ScreenView.tsx:486,505-506` | "reconnecting…", dimmed; UI: manual |
 | WEB-5.11 | Screen settings | C-5.11 | ✅ | `ui/Settings.tsx` | Settings dialog (top bar): only changed fields are sent; follows `screen` while open; read-only with the reason without `screen.settings`; errors shown in the dialog. Unit (`settingsChanges`) and browser test |
 | WEB-5.11.1 | Rename the screen | C-5.11.1 | ✅ | `ui/Settings.tsx` | 1–64 characters. browser test: the new name reaches the viewer |
 | WEB-5.11.2 | Visibility and password | C-5.11.2 | ✅ | `ui/Settings.tsx` | Going private needs a password; an already private screen keeps its password unless a new one is given. Unit |
 | WEB-5.11.3 | Hide from lobby | C-5.11.3 | ✅ | `ui/Settings.tsx` | Only when private; going public clears it. Unit |
 | WEB-5.11.4 | Max viewers | C-5.11.4 | ✅ | `ui/Settings.tsx` | 2–25. Unit and browser test |
 | WEB-5.11.5 | Show devices | C-5.11.5 | ✅ | `ui/Settings.tsx` | Unit |
-| WEB-5.11.6 | Auto-advance | C-5.11.6 | ✅ | `ui/ScreenView.tsx:538-547` | Checkbox in the Playlist tab; UI: manual |
+| WEB-5.11.6 | Auto-advance | C-5.11.6 | ✅ | `ui/ScreenView.tsx:547-556` | Checkbox in the Playlist tab; UI: manual |
 | WEB-5.11.7 | Buffering policy | C-5.11.7 | ✅ | `ui/Settings.tsx` | Keep playing or Wait for everyone. Unit |
 | WEB-5.13 | Close the screen | C-5.13 | ✅ | `ui/Settings.tsx` | See WEB-5.13.1 and WEB-5.13.2; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-5.13.1 | Host closes, with confirmation | C-5.13.1 | ✅ | `ui/Settings.tsx` | "Close screen…" for the host only (not the acting host); asks "Close the screen for everyone?". browser test; checked by code review and tests on 2026-12-01, not by hand |
@@ -224,13 +224,13 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-6.2 | Code entry: normalised, and accepts a pasted link | C-6.2 | ✅ | `ui/Lobby.tsx`, `ui/App.tsx` | Spaces and dashes ignored; a pasted invite link joins that screen on that theatre. browser test; checked by code review and tests on 2026-12-01, not by hand; fixed in the review: spaces were kept and the letter s dropped |
 | WEB-6.3 | Invite link formats | C-6.3 | ✅ | `core/media.ts:113-125` | unit (`invite links`) |
-| WEB-6.5 | Join by code across every theatre | C-6.5 | ✅ | `core/net.ts:263-284`, `ui/App.tsx:106-141` | Parallel, first match wins, counts unreachable theatres; the parallel search has no test |
-| WEB-6.6 | Private join: password prompt in place | C-6.6 | ✅ | `ui/App.tsx:77-104,284-325` | live |
-| WEB-6.8 | Members rejoin without the password | C-6.8 | ✅ | `ui/App.tsx:16-31` | live; `kino.member` remembers joined screens so the password isn't asked again |
+| WEB-6.5 | Join by code across every theatre | C-6.5 | ✅ | `core/net.ts:263-284`, `ui/App.tsx:120-180` | Parallel, first match wins, counts unreachable theatres; the parallel search has no test |
+| WEB-6.6 | Private join: password prompt in place | C-6.6 | ✅ | `ui/App.tsx:91-118,338-379` | live |
+| WEB-6.8 | Members rejoin without the password | C-6.8 | ✅ | `ui/App.tsx:19-34` | live; `kino.member` remembers joined screens so the password isn't asked again |
 | WEB-6.9 | Invite panel: code and links with copy | C-6.9 | ✅ | `ui/ScreenView.tsx` (`InviteDialog`) | Code with Copy code; invite link (app or browser) and browser-only link with Copy; sharing sentence. browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-6.10 | Regenerate the code | C-6.10 | ✅ | `ui/ScreenView.tsx` (`InviteDialog`) | Asks "Make a new code? The old code and links stop working." browser test: the new code reaches every client and the old one stops resolving; checked by code review and tests on 2026-12-01, not by hand; fixed in the review: the address bar follows the new code |
 | WEB-6.11 | `screen.invite` controls who sees the code | C-6.11 | ⬜ |  | Spec and code disagree (Appendix B 8) · decide first |
-| WEB-6.12 | Opening invite links on each platform | C-6.12 | ✅ | `ui/App.tsx:171-186` | `#<theatre>/<code>` on load and on `hashchange`; UI: manual |
+| WEB-6.12 | Opening invite links on each platform | C-6.12 | ✅ | `ui/App.tsx:210-225` | `#<theatre>/<code>` on load and on `hashchange`; UI: manual |
 
 ## WEB-7. Host, co-hosts and handover
 
@@ -275,17 +275,17 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-10.1 | Viewer rows: name, you, host, acting host, co-host #n | C-10.1 | ✅ | `ui/ScreenView.tsx:469-509` | UI: manual |
+| WEB-10.1 | Viewer rows: name, you, host, acting host, co-host #n | C-10.1 | ✅ | `ui/ScreenView.tsx:478-518` | UI: manual |
 | WEB-10.2 | Device reported in `hello` | C-10.2 | ✅ | `core/session.ts:235` | `windows`, `web` (`linux`, `android` later) |
 | WEB-10.3 | Device icon per viewer | C-10.3 | ✅ | `ui/Viewers.tsx` (`DeviceIcon`) | Icons with the platform name as tooltip and accessible name. browser test; checked by code review and tests on 2026-12-01, not by hand; the icons' look not seen by a person |
-| WEB-10.4 | Show devices off: no devices sent or shown | C-10.4 | ✅ | `ui/ScreenView.tsx:501` | UI: manual |
+| WEB-10.4 | Show devices off: no devices sent or shown | C-10.4 | ✅ | `ui/ScreenView.tsx:510` | UI: manual |
 | WEB-10.5 | Own latency, updated live | C-10.5 | ✅ | `ui/Viewers.tsx`, `ui/ScreenView.tsx` | "Your ping" in the Viewers tab and in the player bar, with bands; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-10.6 | Others' latency with colour bands | C-10.6 | ✅ | `ui/Viewers.tsx` (`Ping`), `core/rbac.ts` (`latencyBand`) | Green < 100 ms, yellow 100–250, red > 250, "–" when unknown. Unit; checked by code review and tests on 2026-12-01, not by hand; the colours not seen by a person |
 | WEB-10.7 | RTT reported after every clock sync | C-10.7 | ✅ | `core/session.ts:377-384` | live (after every burst) |
-| WEB-10.8 | Sync status per viewer (six states) | C-10.8 | ✅ | `ui/ScreenView.tsx:17-24,499` | Coloured words; UI: manual |
+| WEB-10.8 | Sync status per viewer (six states) | C-10.8 | ✅ | `ui/ScreenView.tsx:17-24,508` | Coloured words; UI: manual |
 | WEB-10.9 | Status reporter: on change only, buffering after 2 s | C-10.9 | ✅ | `core/sync.ts:426-473` | unit (`StatusReporter`) |
-| WEB-10.10 | Reconnecting viewers dimmed | C-10.10 | ✅ | `ui/ScreenView.tsx:477,496` | UI: manual |
-| WEB-10.11 | Chat-mute icon | C-10.11 | ✅ | `ui/ScreenView.tsx:485` | UI: manual |
+| WEB-10.10 | Reconnecting viewers dimmed | C-10.10 | ✅ | `ui/ScreenView.tsx:486,505` | UI: manual |
+| WEB-10.11 | Chat-mute icon | C-10.11 | ✅ | `ui/ScreenView.tsx:494` | UI: manual |
 
 ## WEB-11. Sync engine
 
@@ -307,16 +307,16 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-11.14 | Late anchors | C-11.14 | ✅ | `core/sync.ts:349-357` | unit (`host obeys a seek that arrives after its start time`) |
 | WEB-11.15 | One timeline: no host re-anchor | C-11.15 | ✅ | `core/sync.ts`, `core/session.ts` | The host follows the anchor like a viewer and never sends `reanchor`. Unit (a player that jumps to 0 is put back; a small drift is eased with speed) and browser test |
 | WEB-11.16 | Late join and reconnect catch-up | C-11.16 | ✅ | `core/sync.ts:337-347` | live, e2e (within 100 ms after play and seek) |
-| WEB-11.17 | Buffering policy "Wait for everyone" | C-11.17 | ✅ | `ui/ScreenView.tsx:197-206` | Banner "Waiting for …" with Resume anyway for `playback.toggle` holders; UI: manual |
+| WEB-11.17 | Buffering policy "Wait for everyone" | C-11.17 | ✅ | `ui/ScreenView.tsx:206-215` | Banner "Waiting for …" with Resume anyway for `playback.toggle` holders; UI: manual |
 | WEB-11.18 | Playlist transitions | C-11.18 | ✅ | `core/sync.ts:328-335` | unit (`a shorter copy waits at its end without seek loops`) |
 | WEB-11.19 | Ready check | C-11.19 | ✅ | `ui/Ready.tsx` | See sub-tasks; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-11.19.1 | Start a ready check | C-11.19.1 | ✅ | `ui/ScreenView.tsx` | "Ready check" in the top bar with `screen.ready_check`. browser test; checked by code review and tests on 2026-12-01, not by hand |
-| WEB-11.19.2 | Prompt with Ready and Not yet | C-11.19.2 | ✅ | `ui/ScreenView.tsx:207-217` | Banner with Ready and Not yet; UI: manual |
+| WEB-11.19.2 | Prompt with Ready and Not yet | C-11.19.2 | ✅ | `ui/ScreenView.tsx:216-226` | Banner with Ready and Not yet; UI: manual |
 | WEB-11.19.3 | Live tally | C-11.19.3 | ✅ | `ui/Ready.tsx` (`readyTally`) | Among connected viewers. Unit and browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-11.19.4 | 30 s countdown | C-11.19.4 | ✅ | `ui/Ready.tsx` | From the theatre's deadline. browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-11.19.5 | Result shown | C-11.19.5 | ✅ | `ui/Ready.tsx` | For 5 s over the video; also in chat (from the theatre). browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-11.20 | Personal sync offset | C-11.20 | ✅ | `ui/ScreenView.tsx` (`OffsetControl`) | ⏱ in the player bar, −2000 to +2000 ms, local only, remembered. browser test |
-| WEB-11.21 | Sync readout for the viewer | C-11.21 | ✅ | `ui/ScreenView.tsx:413-417,442-467` | Zone, drift and rate in the controls bar; UI: manual |
+| WEB-11.21 | Sync readout for the viewer | C-11.21 | ✅ | `ui/ScreenView.tsx:422-426,451-476` | Zone, drift and rate in the controls bar; UI: manual |
 | WEB-11.22 | Shared sync test vectors across engines | C-11.22 | ⬜ |  |  |
 | WEB-11.23 | Sleep, lock and background behaviour | C-11.23 | ✅ | `core/session.ts` (`tick`), `core/ticker.ts` | Through WEB-11.P1: a tick gap over 3 s (sleep, lock, a frozen tab) runs a full clock burst (live test `a long gap between ticks`); a hidden tab keeps ticking from a worker, 30 minutes hidden checked by hand |
 | WEB-11.P1 | Keep the engine ticking in background tabs | Platform-only (C-11.23) | ✅ | `core/ticker.ts`, `core/ticker.worker.ts`, `core/session.ts` (`tick`) | Ticks come from a dedicated worker (falls back to `setInterval`); the engine step is capped at 1 s; a gap over 3 s runs a full clock burst (live test `a long gap between ticks`). Worker loads under the production CSP. 30 minutes hidden checked by hand |
@@ -326,11 +326,11 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-12.1 | Playback engine integration | C-12.1 | ✅ | `player/html5.ts`, `player/controller.ts` | e2e (a real `<video>`) |
-| WEB-12.2 | Core playback controls | C-12.2 | ✅ | `ui/ScreenView.tsx:358-440` | e2e (play, seek, pause) |
+| WEB-12.2 | Core playback controls | C-12.2 | ✅ | `ui/ScreenView.tsx:367-449` | e2e (play, seek, pause) |
 | WEB-12.3 | Fine playback rate with pitch correction | C-12.3 | ✅ | `player/html5.ts:10` | `preservesPitch = true` |
 | WEB-12.4 | Seek bar with hover preview time | C-12.4 | ✅ | `ui/ScreenView.tsx` (`Controls`), `core/media.ts` (`seekTimeAt`) | The time under the pointer, of the drag, or of the focused value, above the bar; elapsed and total beside it; with focus, ←/→ step 5 s. Unit and e2e (hovering the middle shows half the length); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-12.5 | Audio track selection | C-12.5 | ⬜ |  | Not built (WEB-12.P4) |
-| WEB-12.6 | Fullscreen | C-12.6 | ✅ | `ui/ScreenView.tsx:106-109` | Button, F, double-click on the video; UI: manual |
+| WEB-12.6 | Fullscreen | C-12.6 | ✅ | `ui/ScreenView.tsx:108-111` | Button, F, double-click on the video; UI: manual |
 | WEB-12.7 | Keyboard shortcuts | C-12.7 | ✅ | `core/shortcuts.ts`, `ui/ScreenView.tsx` | Every key of C-12.7 (↑/↓, N/P and Home added), with the Windows app's rules: whatever has focus except text entry; a focused button keeps Space and Enter; a focused list or other slider keeps its arrows; held toggles don't repeat; held seeks step four times a second; ignored with Ctrl, Alt or Meta. Unit (`shortcuts.test.ts`), e2e (Space, ↓/↑, Home); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-12.8 | Touch gestures | C-12.8 | ⬜ |  | Not built |
 | WEB-12.9 | Buffering and end-of-file detection | C-12.9 | ✅ | `player/html5.ts:30-33` | `seeking`, or `readyState < HAVE_FUTURE_DATA` while playing |
@@ -339,8 +339,8 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-12.12 | Player layout | C-12.12 | 🟨 | `ui/ScreenView.tsx` (top bar, `Controls`), `ui/Viewers.tsx`, `ui/Icon.tsx` | The Windows layout: title and "N viewers \| screen \| ping ● theatre" on top, Screen settings for those who may change something there, Leave; seek row with hh:mm:ss times; the same icon buttons. Invite, Settings (read-only for viewers, with diagnostics) and Ready check moved to the Viewers tab. Audio track and subtitles are shown disabled until WEB-12.P4 and phase 17. No chapter marks: browsers don't expose a file's chapters. e2e; checked from a browser-test screenshot, not by hand |
 | WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); fixed in the review: notices and toasts move clear of the bars; a pause by anyone brings them back; a tap that wakes the bars doesn't also play or pause; not covered by a test |
 | WEB-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | ✅ | `ui/ScreenView.tsx` (`onVideoClick`) | 250 ms wait before a click toggles. e2e (a double-click sends nothing, a click sends play); checked by code review and tests on 2026-12-01, not by hand |
-| WEB-12.P1 | Autoplay policy: "Click to start" when the browser blocks playback | Platform-only | ✅ | `player/html5.ts:41-43`, `ui/ScreenView.tsx:274-280` | UI: manual |
-| WEB-12.P2 | Phone and tablet browsers | Platform-only | ⬜ | `ui/styles.css:535-550` | iOS Safari: `volume` is read-only (hide the slider), only the `<video>` can go fullscreen (`webkitEnterFullscreen`), a tap is needed for sound; Android Chrome; layouts from 320 px |
+| WEB-12.P1 | Autoplay policy: "Click to start" when the browser blocks playback | Platform-only | ✅ | `player/html5.ts:41-43`, `ui/ScreenView.tsx:283-289` | UI: manual |
+| WEB-12.P2 | Phone and tablet browsers | Platform-only | ⬜ | `ui/styles.css:554-569` | iOS Safari: `volume` is read-only (hide the slider), only the `<video>` can go fullscreen (`webkitEnterFullscreen`), a tap is needed for sound; Android Chrome; layouts from 320 px |
 | WEB-12.P3 | Picture-in-picture keeps sync (optional) | Platform-only | ⬜ |  | The engine keeps driving the same `<video>`; check controls and the hold state |
 | WEB-12.P4 | Audio tracks where the browser exposes them | Platform-only (C-12.5) | ⬜ |  | `HTMLMediaElement.audioTracks` (Safari; behind a flag in Chromium); otherwise through the remux pipeline (WEB-15.4) |
 
@@ -348,28 +348,28 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-13.1 | Pick a single local file | C-13.1 | ✅ | `ui/ScreenView.tsx:141-148`, `player/controller.ts:161-194` | e2e |
+| WEB-13.1 | Pick a single local file | C-13.1 | ✅ | `ui/ScreenView.tsx:150-157`, `player/controller.ts:161-194` | e2e |
 | WEB-13.2 | Add a folder | C-13.2 | 🟨 | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`), `core/media.ts` (`topLevelMedia`) | "＋ Folder" or a dropped folder adds its top-level media in natural order; files already mapped aren't added again. Unit (`topLevelMedia`); the folder picker isn't in the browser test |
-| WEB-13.3 | Multi-select files | C-13.3 | ✅ | `ui/ScreenView.tsx:141-148` | `input multiple`; UI: manual |
+| WEB-13.3 | Multi-select files | C-13.3 | ✅ | `ui/ScreenView.tsx:150-157` | `input multiple`; UI: manual |
 | WEB-13.4 | Natural A–Z order, ignoring case | C-13.4 | ✅ | `core/media.ts:73` | unit (`natural sort orders numbers by value`) |
 | WEB-13.5 | The same media file types on every platform | C-13.5 | ✅ | `core/media.ts:75-84` | The same 26 extensions as Windows |
-| WEB-13.6 | Drag files in from the system | C-13.6 | ✅ | `ui/ScreenView.tsx:132-139` | Drop on the player; the highlight says what will happen; UI: manual |
+| WEB-13.6 | Drag files in from the system | C-13.6 | ✅ | `ui/ScreenView.tsx:141-148` | Drop on the player; the highlight says what will happen; UI: manual |
 | WEB-13.7 | Host-defined order: drag and drop, Move up and Move down | C-13.7 | 🟨 | `ui/ScreenView.tsx` (`Playlist`) | Move up, Move down (e2e) and dragging a row (not in the browser test); each sends `playlist.move` |
-| WEB-13.8 | Remove an item | C-13.8 | ✅ | `ui/ScreenView.tsx:597-601` | UI: manual |
-| WEB-13.9 | Play an item now | C-13.9 | ✅ | `ui/ScreenView.tsx:592-596` | UI: manual |
+| WEB-13.8 | Remove an item | C-13.8 | ✅ | `ui/ScreenView.tsx:606-610` | UI: manual |
+| WEB-13.9 | Play an item now | C-13.9 | ✅ | `ui/ScreenView.tsx:601-605` | UI: manual |
 | WEB-13.10 | "Open now" for a file or a link | C-13.10 | 🟨 | `player/controller.ts` (`offerFiles`), `ui/ScreenView.tsx` (`addLink`, `LinkDialog`) | "Open now…" (one file) and the link dialog's "Open now" send `load`; a file already on the playlist plays that item. Not in the browser test |
 | WEB-13.11 | Playlist limits and chunked adds | C-13.11 | ✅ | `player/controller.ts:190-191` | Chunks of 100 |
 | WEB-13.12 | Automatic matching: duration first, then name | C-13.12 | ✅ | `core/media.ts:41-70` | unit (`auto-maps duration then name, each file once`, `keeps manual mappings`) |
 | WEB-13.13 | "Choose my file…" per item | C-13.13 | ✅ | `player/controller.ts:197-209` | e2e (📁 per item, "Choose file…") |
 | WEB-13.14 | "Match my files…" (folder or several files) | C-13.14 | ✅ | `player/controller.ts` (`matchFiles`), `ui/ScreenView.tsx` | "Match my files…" and "Match a folder…" for anyone, without adding; "Matched n of m items". e2e; checked by code review and tests on 2026-12-01, not by hand |
-| WEB-13.15 | "Pick your file" when an unmapped item comes up | C-13.15 | ✅ | `ui/ScreenView.tsx:260-273` | unit (`holds while the current item has no file loaded`), e2e |
+| WEB-13.15 | "Pick your file" when an unmapped item comes up | C-13.15 | ✅ | `ui/ScreenView.tsx:269-282` | unit (`holds while the current item has no file loaded`), e2e |
 | WEB-13.16 | Duration tolerance max(2 s, 0.5%) | C-13.16 | ✅ | `core/media.ts:15-18` | unit |
 | WEB-13.17 | Name comparison | C-13.17 | ✅ | `core/media.ts:21-32` | unit |
-| WEB-13.18 | Mismatch indicator and "different name" note | C-13.18 | ✅ | `ui/ScreenView.tsx:288-292,566-578` | unit; banner over the video; UI: manual |
+| WEB-13.18 | Mismatch indicator and "different name" note | C-13.18 | ✅ | `ui/ScreenView.tsx:297-301,575-587` | unit; banner over the video; UI: manual |
 | WEB-13.19 | Only name and duration leave the device | C-13.19 | ✅ | `player/controller.ts:88-98` | Files play from object URLs; only name and duration are sent |
 | WEB-13.20 | Mixed playlists | C-13.20 | 🟨 | `player/controller.ts:81-85` | YouTube items show "Can't play here" |
-| WEB-13.21 | Resume position | C-13.21 | 🟨 | `core/resume.ts`, `ui/ScreenView.tsx` (`useResume`) | Saved every 5 s while playing (files by name and length, links by address); under 10 s ignored, within 15 s of the end forgotten, at most 500. In a screen never applied by itself: someone who may seek is offered "Resume from m:ss" while the item is near its start. Missing: use when watching alone (WEB-13.22). Unit, e2e |
-| WEB-13.22 | Watch alone, outside a screen | C-13.22 | ⬜ |  | Not built: nothing plays outside a screen |
+| WEB-13.21 | Resume position | C-13.21 | ✅ | `core/resume.ts`, `ui/ScreenView.tsx` (`useResume`) | Saved every 5 s while playing (files by name and length, links by address); under 10 s ignored, within 15 s of the end forgotten, at most 500. In a screen never applied by itself: someone who may seek is offered "Resume from m:ss" while the item is near its start. Watching alone (WEB-13.22): applied when the file is ready, with "Resumed at m:ss · Home restarts"; the same key as in a screen, so either resumes the other (`core/solo.ts`, `player/solo.ts`). Unit, e2e (in a screen and alone); checked by code review and tests on 2026-12-04, not by hand |
+| WEB-13.22 | Watch alone, outside a screen | C-13.22 | ✅ | `core/solo.ts`, `player/solo.ts`, `ui/SoloView.tsx`, `ui/Lobby.tsx`, `ui/App.tsx` | Lobby: "Watch alone: Open a file · Play a link" and a drop anywhere on the lobby. The player alone uses the same `<video>`, with play/pause, seek, 10 s back and forward, volume (to 100%), fullscreen, picture settings, your own subtitles, shortcuts (not N/P), click and double-click, Media Session ("Kino") and Wake Lock; title = file name or link, "Not in a screen"; Previous/Next off; no chat, viewers, playlist, ready check, offset or sync details. Resume as WEB-13.21. **Lobby** pauses it and shows "Playing alone: … · Back to video · Close". Creating or joining a screen offers a file with open now, added only to an empty playlist (so a new screen starts with it), else matched; a link isn't carried. YouTube links don't play alone (refused with a reason; Windows can't either). Unit (`test/solo.test.ts`), e2e (open alone, YouTube refused, resume notice, Home, Previous/Next off, back to the lobby, a new screen starts with the file); checked by code review and tests on 2026-12-04, not by hand |
 | WEB-13.P1 | Folders: `webkitdirectory` picker and dropped folders | Platform-only (C-13.2, C-13.14) | 🟨 | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`) | `webkitdirectory` picker; dropped folders walked with `webkitGetAsEntry()` (top level). Not in the browser test |
 | WEB-13.P2 | After a reload, files must be chosen again: say so | Platform-only | ✅ | `ui/ScreenView.tsx` ("Choose your copy") | The prompt says browsers forget chosen files on a reload; remembering File System Access handles stays optional; checked by code review and tests on 2026-12-01, not by hand |
 
@@ -377,14 +377,14 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WEB-14.1 | Add a link: direct URL or YouTube, detected | C-14.1 | ✅ | `ui/ScreenView.tsx:663-705`, `core/media.ts:89-99` | unit (`YouTube ids`) |
+| WEB-14.1 | Add a link: direct URL or YouTube, detected | C-14.1 | ✅ | `ui/ScreenView.tsx:672-714`, `core/media.ts:89-99` | unit (`YouTube ids`) |
 | WEB-14.2 | Direct URL items play on every viewer | C-14.2 | ✅ | `player/controller.ts:99-103` | Limited to the browser's codecs; UI: manual |
 | WEB-14.3 | URL items get a duration, so they end and auto-advance | C-14.3 | ✅ | `core/media.ts` (`probeLinkDuration`), `ui/ScreenView.tsx` (`addLink`), `player/controller.ts` (`onLoaded`) | Links probed (metadata, 10 s) before they're sent; the host sends `item.duration` once its player knows a length the item lacks. Th smoke covers the theatre side; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.5 | YouTube player | C-14.5 | ✅ | `player/controller.ts:81-85` | `player/youtube.ts` (`YouTubePlayback`) behind `player/switch.ts`: YouTube's controls hidden, Kino's drive it; position every 200 ms, extrapolated; volume and mute follow Kino's. e2e (plays a YouTube item in sync); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.6 | YouTube sync rules | C-14.6 | ✅ | `core/sync.ts:53-62` | `YOUTUBE_SETTINGS` while a YouTube item is current: no speed changes, seeks past 1.5 s; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.7 | Ads and YouTube buffering count as buffering | C-14.7 | ✅ |  | YouTube's buffering state, and "unstarted" while asked to play (an ad or a click-to-play wall), count as buffering (`isBuffering`); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.8 | End of a YouTube item: wait for everyone, host can skip | C-14.8 | ✅ | `player/controller.ts` | Each client sends `item.ended` when its player reaches the end; one that can't play it (an error) sends it at once and says why, so the screen is never held up; Next skips at any time (e2e); checked by code review and tests on 2026-12-01, not by hand |
-| WEB-14.9 | YouTube titles | C-14.9 | ✅ | `ui/ScreenView.tsx:683` | Title from YouTube oEmbed (no key), falling back to "YouTube video {id}". e2e (the item gets the video's title); checked by code review and tests on 2026-12-01, not by hand |
+| WEB-14.9 | YouTube titles | C-14.9 | ✅ | `ui/ScreenView.tsx:692` | Title from YouTube oEmbed (no key), falling back to "YouTube video {id}". e2e (the item gets the video's title); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.10 | YouTube errors explained | C-14.10 | ✅ |  | 101/150 "The owner doesn't allow this video to be played outside YouTube", 100 "This video is private or was removed", others "YouTube couldn't play this video (error n)"; the viewer shows "no file" to the others and the screen isn't held up; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.11 | A link that won't play says why | C-14.11 | ✅ | `player/controller.ts` (`linkProblem`, `probeLink`) | Names a refusal ("The link answered 403…"), a web page given as a video link, or a network error; otherwise says the server may refuse it or the format isn't supported, instead of blaming the format alone. Unit and e2e (a 404 link); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.P1 | YouTube IFrame API in the browser | Platform-only (C-14.5) | ✅ | `public/_headers`, `player/` | The IFrame API loaded straight from `https://www.youtube.com/iframe_api` (CSP `script-src` allows it); the player is a frame over the video area that ignores the mouse; "Tap to start" when the browser wants a gesture. e2e; checked by code review and tests on 2026-12-01, not by hand |
@@ -405,7 +405,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-16.1 | Zoom 50–400% with pan | C-16.1 | ✅ | `core/view.ts` (`pictureBox`), `ui/ScreenView.tsx` (`PicturePanel`, `usePictureBox`) | In the Picture and sound pop-up: 5% steps; pan sliders (±100%) appear above 100%. Not for YouTube items. Unit, e2e (200% doubles the picture) |
 | WEB-16.2 | Aspect ratio override | C-16.2 | ✅ | `core/view.ts` (`ASPECTS`) | Original, 16:9, 4:3, 21:9, 2.35:1, 1:1; the `<video>` is sized with `object-fit: fill`, so an override stretches. Unit |
 | WEB-16.3 | Fit modes | C-16.3 | ✅ | `core/view.ts` (`pictureBox`) | Fit, Fit width, Fit height, Stretch, Fill (crop); it follows the box size and the video's own size. Unit (all five), e2e (Fill covers the box) |
-| WEB-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `ui/ScreenView.tsx:418-433` | Slider and M; the volume is remembered on this device (mute is not); UI: manual |
+| WEB-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `ui/ScreenView.tsx:427-442` | Slider and M; the volume is remembered on this device (mute is not); UI: manual |
 | WEB-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | — |  | Not on the web (owner decision, 2026-12-04): the volume stops at 100%. Windows keeps its boost |
 | WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | 🟨 | `core/view.ts` (`viewFor`, `saveView`, `resetView`, `savedVolume`) | Zoom, pan, aspect and fit as defaults, or for one file with "Remember for this file only" (a link by its address, a file by name and length); "Reset to defaults" drops the file's override, and a second time the defaults. Volume, offset and subtitle settings are remembered as defaults only. No boost on the web, so no boost acceptance. e2e |
 | WEB-16.7 | Local-only guarantee | C-16.7 | ✅ |  | Picture, volume, offset and subtitle settings stay in `localStorage`; no protocol message carries them |
@@ -449,12 +449,12 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-19.1 | Plain-language text for every error code | C-19.1 | ✅ | `ui/common.tsx:37-62` | `describeError` covers every code |
-| WEB-19.2 | Kicked, banned, closed or replaced: back to the lobby with the reason | C-19.2 | ✅ | `ui/App.tsx:161-169` | Back to the lobby with the reason; UI: manual |
-| WEB-19.3 | Reconnecting indicator, visible everywhere | C-19.3 | ✅ | `ui/ScreenView.tsx:182-186` | "Reconnecting…" badge in the top bar, which is inside the fullscreen stage; UI: manual |
-| WEB-19.4 | Errors and notices stay long enough to read | C-19.4 | ✅ | `ui/ScreenView.tsx:53-57,298-304` | Toasts for 5 s, at most 4; UI: manual |
+| WEB-19.2 | Kicked, banned, closed or replaced: back to the lobby with the reason | C-19.2 | ✅ | `ui/App.tsx:200-208` | Back to the lobby with the reason; UI: manual |
+| WEB-19.3 | Reconnecting indicator, visible everywhere | C-19.3 | ✅ | `ui/ScreenView.tsx:191-195` | "Reconnecting…" badge in the top bar, which is inside the fullscreen stage; UI: manual |
+| WEB-19.4 | Errors and notices stay long enough to read | C-19.4 | ✅ | `ui/ScreenView.tsx:55-59,307-313` | Toasts for 5 s, at most 4; UI: manual |
 | WEB-19.5 | `update_required` tells people to update | C-19.5 | ✅ | `ui/common.tsx:53-54` | "Reload the page" |
-| WEB-19.6 | Form errors shown where the form is | C-19.6 | ✅ | `ui/App.tsx:258-325`, `ui/Lobby.tsx:222-314` | Create, join, name and password dialogs; UI: manual |
-| WEB-19.7 | Progress for slow actions | C-19.7 | ✅ | `ui/App.tsx:225-231`, `player/controller.ts:175` | Busy dialog; "Reading n of m: name"; UI: manual |
+| WEB-19.6 | Form errors shown where the form is | C-19.6 | ✅ | `ui/App.tsx:298-379`, `ui/Lobby.tsx:290-398` | Create, join, name and password dialogs; UI: manual |
+| WEB-19.7 | Progress for slow actions | C-19.7 | ✅ | `ui/App.tsx:265-271`, `player/controller.ts:175` | Busy dialog; "Reading n of m: name"; UI: manual |
 | WEB-19.8 | Diagnostics log anyone can save | C-19.8 | ✅ | `core/diag.ts`, `ui/Settings.tsx` | "Download diagnostics" in Screen settings (viewers too): the last 3000 anchors, commands, clock syncs, sync zones, player actions and video events, as text; nothing uploaded, no file names. Unit and e2e; checked by code review and tests on 2026-12-01, not by hand; fixed in the review: the host's log held the names of files it added |
 
 ## WEB-20. Builds, distribution and updates
@@ -484,7 +484,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-21.6 | Release test checklist per platform | C-21.6 | 🟨 | `RELEASE-CHECKLIST.md` | Written (open, screens, playback and a 5-minute sync check, chat, subtitles, YouTube, leave) with a record table; not yet run for a deployment |
 | WEB-21.7 | Cross-platform sync test | C-21.7 | ⬜ |  | Sub-tasks below |
 | WEB-21.7.1 | Test plan and matrix | C-21.7.1 | ⬜ |  |  |
-| WEB-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | ⬜ |  |  |
+| WEB-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | 🟨 | `scripts/cross-sync.mjs` | Run on 2026-12-04 against Aurora (`scripts/cross-sync.mjs`): a web host with a Windows and a web viewer, and a Windows host with two web viewers, on one PC. After play, seek and pause every viewer was within 100 ms in under 1 s (paused: 0–1 ms); joiners within 14 s; a 1.5 s knock on the Windows viewer recovered by rate alone in 44.2 s (limit 45 s). Missing: the 30-minute run (within 80 ms), drift readouts compared across platforms, the reverse knock (a web viewer), other browsers and networks |
 | WEB-21.7.3 | Roles, permissions and moderation across platforms | C-21.7.3 | ⬜ |  |  |
 | WEB-21.7.4 | Chat, GIFs and reactions across platforms | C-21.7.4 | ⬜ |  |  |
 | WEB-21.7.5 | Shared subtitles across platforms | C-21.7.5 | ⬜ |  |  |
@@ -492,7 +492,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-21.7.7 | Handover across platforms | C-21.7.7 | ⬜ |  |  |
 | WEB-21.7.8 | Network faults across platforms | C-21.7.8 | ⬜ |  |  |
 | WEB-21.7.9 | Every platform in the same screen | C-21.7.9 | ⬜ |  | The gate for Phase 23 |
-| WEB-21.7.10 | Automated Windows + Web live test | C-21.7.10 | ⬜ |  |  |
+| WEB-21.7.10 | Automated Windows + Web live test | C-21.7.10 | ✅ | `scripts/cross-sync.mjs` | `node scripts/cross-sync.mjs [app] [theatre] [workDir]` starts Kino for Windows (`KINO_WINDOWS_EXE`) and headless browsers; positions compared on this PC's clock (Windows `--synclog` `unix_ms`). Passed on 2026-12-04 |
 | WEB-21.8 | Soak and scale | C-21.8 | ⬜ |  | 25 viewers, 3 hours |
 | WEB-21.P1 | Browser test on Firefox and WebKit too | Platform-only (C-21.4) | ⬜ | `scripts/e2e.mjs` | Playwright's `firefox` and `webkit`; the generated clip needs a VP8 decoder in each |
 
@@ -543,7 +543,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-23.P3 | Component library in React, with a development-only gallery | C-23.5 | ⬜ | `ui/` |  |
 | WEB-23.P4 | Responsive layouts | C-23.6.2 to C-23.6.4 | ⬜ | `ui/styles.css` | One breakpoint (820 px) today |
 | WEB-23.P5 | Touch: targets, gestures and bottom sheets | C-23.6.3 | ⬜ |  |  |
-| WEB-23.P6 | Accessibility in the browser | C-23.8 | ⬜ | `ui/common.tsx:9-25`, `ui/ScreenView.tsx:319-326` |  |
+| WEB-23.P6 | Accessibility in the browser | C-23.8 | ⬜ | `ui/common.tsx:9-25`, `ui/ScreenView.tsx:328-335` |  |
 | WEB-23.P7 | Localisation: message catalogues | C-23.9 | ⬜ |  |  |
 | WEB-23.P8 | Performance budget | C-23.10.2 | ⬜ |  |  |
 | WEB-23.P9 | Installable-app surfaces | C-23.10.2 | ⬜ |  | If WEB-20.P4 is done |

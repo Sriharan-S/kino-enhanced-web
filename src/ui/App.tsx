@@ -4,7 +4,9 @@ import { normaliseCode, parseInvite } from "../core/media";
 import { load, loadTheatres, storageWorks, type TheatreApi, type TheatreEntry, TheatreError, TheatreNetwork, store } from "../core/net";
 import type { CreateScreenRequest, ResolveResponse } from "../core/protocol";
 import { ScreenSession } from "../core/session";
+import { carryIntoScreen, type SoloSource, soloPick } from "../core/solo";
 import { Html5Playback } from "../player/html5";
+import { SoloPlayer } from "../player/solo";
 import { PlaybackSwitch } from "../player/switch";
 import { YouTubePlayback } from "../player/youtube";
 import { TabPresence } from "../core/tabs";
@@ -13,6 +15,7 @@ import { AboutDialog } from "./About";
 import { describeError, Dialog } from "./common";
 import { Lobby } from "./Lobby";
 import { ScreenView } from "./ScreenView";
+import { NOT_MEDIA, SoloView } from "./SoloView";
 
 const NAME_KEY = "kino.name";
 const MEMBER_KEY = "kino.member";
@@ -64,6 +67,17 @@ export function App() {
   // The <video> for files and links, the YouTube player for YouTube items (C-14.5).
   const playback = useMemo(() => new PlaybackSwitch(new Html5Playback(video), new YouTubePlayback()), [video]);
   const handledHash = useRef(false);
+  // Watching alone (C-13.22): the open file or link, and whether its player is shown (else the lobby is).
+  const soloRef = useRef<SoloPlayer | null>(null);
+  const [solo, setSoloState] = useState<SoloPlayer | null>(null);
+  const [soloShown, setSoloShown] = useState(false);
+  const setSolo = useCallback((p: SoloPlayer | null) => {
+    if (soloRef.current !== p) soloRef.current?.dispose();
+    soloRef.current = p;
+    setSoloState(p);
+    setSoloShown(!!p);
+  }, []);
+  const [carry, setCarry] = useState<ReturnType<typeof carryIntoScreen>>(null);
 
   // The address bar names the current screen, also after a new code (C-6.10), so a reload rejoins it.
   useEffect(() => {
@@ -115,10 +129,35 @@ export function App() {
     [name],
   );
 
-  const enter = useCallback((s: ScreenSession, theatre: TheatreEntry) => {
-    setSession({ s, theatre });
-    setMessage(null);
-  }, []);
+  const enter = useCallback(
+    (s: ScreenSession, theatre: TheatreEntry) => {
+      // Something open alone: a file goes with you into the screen (a link doesn't), and the player alone closes.
+      setCarry(carryIntoScreen(soloRef.current?.source ?? null, s.playlist.length));
+      setSolo(null);
+      setSession({ s, theatre });
+      setMessage(null);
+    },
+    [setSolo],
+  );
+
+  const openAlone = useCallback(
+    (source: SoloSource, subtitle: File | null = null) => {
+      soloRef.current?.dispose(); // first: it empties the <video>
+      setSolo(new SoloPlayer(source, playback, subtitle)); // its view starts it once the <video> is on the page
+      setMessage(null);
+    },
+    [playback, setSolo],
+  );
+  /** Plays the first video or audio file alone; false when there is none. */
+  const openFilesAlone = useCallback(
+    (files: File[]) => {
+      const pick = soloPick(files);
+      if (pick) openAlone({ kind: "file", file: pick.file }, pick.subtitle);
+      return !!pick;
+    },
+    [openAlone],
+  );
+  const openFromLobby = useCallback((files: File[]) => void (openFilesAlone(files) || setMessage(NOT_MEDIA)), [openFilesAlone]);
 
   const joinResolved = useCallback(
     (api: TheatreApi, screen: ResolveResponse, password: string | null) =>
@@ -208,6 +247,7 @@ export function App() {
     (reason?: string) => {
       session?.s.dispose();
       setSession(null);
+      setCarry(null); // offered once; not again in a later screen
       const said = session?.s.finalMessage;
       if (reason) setMessage(said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : describeError(reason, reason));
       history.replaceState(null, "", `${location.pathname}${location.search}`);
@@ -257,7 +297,16 @@ export function App() {
   return (
     <>
       {session ? (
-        <ScreenView key={sessionKey(session.s)} session={session.s} theatre={session.theatre} playback={playback} onLeave={leave} />
+        <ScreenView
+          key={sessionKey(session.s)}
+          session={session.s}
+          theatre={session.theatre}
+          playback={playback}
+          onLeave={leave}
+          carry={carry}
+        />
+      ) : solo && soloShown ? (
+        <SoloView solo={solo} playback={playback} onLobby={() => setSoloShown(false)} onOpenFiles={openFilesAlone} />
       ) : (
         <Lobby
           network={network}
@@ -274,6 +323,11 @@ export function App() {
           message={message}
           onDismissMessage={() => setMessage(null)}
           onAbout={() => setAboutOpen(true)}
+          alone={solo ? { title: solo.title, file: solo.source.kind === "file" } : null}
+          onOpenAlone={openFromLobby}
+          onPlayLink={(url) => openAlone({ kind: "url", url })}
+          onBackToVideo={() => setSoloShown(true)}
+          onCloseAlone={() => setSolo(null)}
         />
       )}
 

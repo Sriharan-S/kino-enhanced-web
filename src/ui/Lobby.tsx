@@ -13,6 +13,8 @@ import {
 } from "../core/net";
 import type { CreateScreenRequest, LobbyScreen, ResolveResponse } from "../core/protocol";
 import { Dialog } from "./common";
+import { droppedFiles } from "./ScreenView";
+import { pickMediaFile, PlayLinkDialog } from "./SoloView";
 
 const REFRESH_MS = 15_000;
 
@@ -26,15 +28,24 @@ interface Props {
   message: string | null;
   onDismissMessage: () => void;
   onAbout: () => void;
+  /** What is open alone (C-13.22), if anything: its title, and whether it is a file (a screen gets a file, not a link). */
+  alone: { title: string; file: boolean } | null;
+  onOpenAlone: (files: File[]) => void;
+  onPlayLink: (url: string) => void;
+  onBackToVideo: () => void;
+  onCloseAlone: () => void;
 }
 
-export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, message, onDismissMessage, onAbout }: Props) {
+export function Lobby(props: Props) {
+  const { network, name, onRename, onJoin, onJoinCode, onCreate, message, onDismissMessage, onAbout, alone, onOpenAlone } = props;
   const [lobbies, setLobbies] = useState<TheatreLobby[]>([]);
   const [probes, setProbes] = useState<TheatreProbe[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState<LobbyQuery>({ search: "", visibility: "all", theatreId: null, sort: "viewers" });
   const [code, setCode] = useState("");
   const [creating, setCreating] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!network) return;
@@ -52,6 +63,31 @@ export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, m
 
   const pings = useMemo(() => Object.fromEntries(probes.filter((p) => p.rttMs !== null).map((p) => [p.theatre.id, p.rttMs!])), [probes]);
   const entries = useMemo(() => applyLobbyQuery(mergeLobbies(lobbies, pings), query), [lobbies, pings, query]);
+
+  // A video or audio file dropped anywhere on the lobby plays alone (C-13.22).
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => e.relatedTarget === null && setDragging(false);
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e) || !e.dataTransfer) return;
+      e.preventDefault();
+      setDragging(false);
+      void droppedFiles(e.dataTransfer).then((files) => files.length > 0 && onOpenAlone(files));
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [onOpenAlone]);
 
   const join = (theatreId: string, s: LobbyScreen) => {
     const api = network?.api(theatreId);
@@ -117,6 +153,38 @@ export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, m
           </button>
         </form>
       </section>
+
+      <div className="alone-line small" aria-label="Watch alone">
+        {alone ? (
+          <>
+            <span className="muted">Playing alone:</span>
+            <strong className="alone-name" title={alone.title}>
+              {alone.title}
+            </strong>
+            <span className="muted">·</span>
+            <button className="link" onClick={props.onBackToVideo}>
+              Back to video
+            </button>
+            <span className="muted">·</span>
+            <button className="link" onClick={props.onCloseAlone}>
+              Close
+            </button>
+            {alone.file && <span className="muted">A screen you create now starts with it.</span>}
+          </>
+        ) : (
+          <>
+            <span className="muted">Watch alone:</span>
+            <button className="link" onClick={() => pickMediaFile(onOpenAlone)}>
+              Open a file
+            </button>
+            <span className="muted">·</span>
+            <button className="link" onClick={() => setLinkOpen(true)}>
+              Play a link
+            </button>
+            <span className="muted">(or drop a file here)</span>
+          </>
+        )}
+      </div>
 
       <div className="filters">
         <input
@@ -221,6 +289,22 @@ export function Lobby({ network, name, onRename, onJoin, onJoinCode, onCreate, m
           About
         </button>
       </footer>
+
+      {dragging && (
+        <div className="overlay drop page-drop">
+          <h3>Drop to watch alone</h3>
+        </div>
+      )}
+
+      {linkOpen && (
+        <PlayLinkDialog
+          onClose={() => setLinkOpen(false)}
+          onPlay={(url) => {
+            setLinkOpen(false);
+            props.onPlayLink(url);
+          }}
+        />
+      )}
 
       {creating && network && (
         <CreateDialog

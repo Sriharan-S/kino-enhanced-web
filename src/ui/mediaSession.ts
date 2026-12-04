@@ -55,3 +55,48 @@ export function bindMediaSession(s: ScreenSession, screenName: () => string): ()
     ms.playbackState = "none";
   };
 }
+
+/**
+ * Watching alone (C-13.22): the media keys and the OS overlay act on the local player, with no screen in between.
+ * Title the file name or link, second line "Kino" (as on Windows); no previous or next, as there is no playlist.
+ */
+export function bindSoloMediaSession(video: HTMLVideoElement, title: string, toggle: (play: boolean) => void): () => void {
+  const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
+  if (!ms) return () => {};
+  const seek = (to: number) => {
+    const d = video.duration;
+    video.currentTime = Math.max(0, Number.isFinite(d) ? Math.min(to, d) : to);
+  };
+  const handlers: [MediaSessionAction, Handler][] = [
+    ["play", () => toggle(true)],
+    ["pause", () => toggle(false)],
+    ["stop", () => toggle(false)],
+    ["seekforward", (d) => seek(video.currentTime + (d.seekOffset ?? 10))],
+    ["seekbackward", (d) => seek(video.currentTime - (d.seekOffset ?? 10))],
+    ["seekto", (d) => d.seekTime !== undefined && seek(d.seekTime)],
+  ];
+  for (const [action, h] of handlers) {
+    try {
+      ms.setActionHandler(action, h);
+    } catch {
+      // action not supported by this browser
+    }
+  }
+  ms.metadata = new MediaMetadata({ title, artist: "Kino", album: "Kino", artwork: [{ src: "/kino.png" }] });
+  const update = () => (ms.playbackState = video.paused ? "paused" : "playing");
+  update();
+  const events = ["play", "pause", "ended", "emptied"];
+  for (const e of events) video.addEventListener(e, update);
+  return () => {
+    for (const e of events) video.removeEventListener(e, update);
+    for (const [action] of handlers) {
+      try {
+        ms.setActionHandler(action, null);
+      } catch {
+        // ignore
+      }
+    }
+    ms.metadata = null;
+    ms.playbackState = "none";
+  };
+}

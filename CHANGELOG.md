@@ -4,6 +4,16 @@ Kino for the web is deployed continuously to <https://kino-web.srie.workers.dev>
 that changes behaviour (C-0.11); the version in `package.json` moves with larger steps. The deployed commit is in
 About (lobby footer) and in `/version.json`.
 
+## Unreleased
+
+- **Watch alone:** play a file or a link without joining a screen. In the lobby: "Watch alone: Open a file · Play a
+  link", or drop a file anywhere on the lobby. It plays at once in the usual player, with picture settings, volume,
+  your own subtitles, fullscreen, shortcuts and the media keys; the top bar shows the file name and "Not in a screen",
+  and Previous and Next are off. A file you watched before starts where you left it ("Resumed at m:ss · Home
+  restarts"), also if you left it in a screen. **Lobby** goes back to the lobby and pauses it ("Playing alone: … ·
+  Back to video · Close"). Creating a screen then makes the file its first item; joining a screen that already has a
+  playlist only matches it as your copy. YouTube links play only in a screen.
+
 ## 2026-12-03
 
 - **Fixes found while writing the wiki reference:**
