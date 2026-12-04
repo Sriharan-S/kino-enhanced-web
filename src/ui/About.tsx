@@ -57,7 +57,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <h3>Credits</h3>
         <ul className="small muted">
           <li>React (MIT licence)</li>
-          <li>Fluent System Icons by Microsoft (MIT licence)</li>
+          <li>Material Symbols by Google (Apache licence 2.0) · Lexend by Bonnie Shaver-Troup and others (SIL Open Font Licence)</li>
           <li>YouTube videos play in YouTube's own player, under YouTube's terms</li>
           <li>Theatres run on Cloudflare Workers</li>
         </ul>

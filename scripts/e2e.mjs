@@ -388,7 +388,7 @@ try {
   check(title === "Test Clip.webm", `media session shows the current item (${title})`);
 
   // Chat (C-18): a message from the host shows as unread for the viewer, then in their Chat tab.
-  await host.getByRole("button", { name: /^Chat/ }).click();
+  await host.getByRole("tab", { name: /^Chat/ }).click();
   await host.getByLabel("Chat message").fill("hello from the host");
   await host.getByLabel("Chat message").press("Enter");
   const badge = await viewer
@@ -413,7 +413,7 @@ try {
     !!corner && corner.right < 30 && corner.bottom < 30 && corner.left > 100,
     `it sits at the bottom right (${JSON.stringify(corner)})`,
   );
-  await viewer.getByRole("button", { name: /^Chat/ }).click();
+  await viewer.getByRole("tab", { name: /^Chat/ }).click();
   const got = await viewer
     .locator(".msg .text", { hasText: "hello from the host" })
     .waitFor({ timeout: 10_000 })
@@ -471,7 +471,7 @@ try {
   // Only for you (C-18.9, C-18.10): the host hides the viewer's chat, then shows it again from the viewers list; then
   // mutes their pop-ups, and their messages still arrive in the chat.
   const quietMenu = async (item) => {
-    await host.getByRole("button", { name: /^Viewers/ }).click();
+    await host.getByRole("tab", { name: /^Viewers/ }).click();
     await host.getByRole("button", { name: "Actions for Viewer" }).click();
     await host.locator(".menu").getByRole("menuitem", { name: item }).click();
   };
@@ -485,14 +485,14 @@ try {
     (await host.locator(".chat-pop").count()) === 0 && (await host.locator(".float-reaction", { hasText: "👏" }).count()) === 0,
     "a hidden viewer's messages and reactions don't show",
   );
-  await host.getByRole("button", { name: /^Chat/ }).click();
+  await host.getByRole("tab", { name: /^Chat/ }).click();
   check(
     (await host.locator(".msg .text", { hasText: "you can't see this" }).count()) === 0 &&
       (await host.getByText("from people you hid").count()) === 1,
     "the chat says messages are hidden, without them",
   );
   await quietMenu("Show their chat");
-  await host.getByRole("button", { name: /^Chat/ }).click();
+  await host.getByRole("tab", { name: /^Chat/ }).click();
   check(
     (await host.locator(".msg .text", { hasText: "you can't see this" }).count()) === 1,
     "showing their chat again brings the messages back",
@@ -502,7 +502,7 @@ try {
   await viewer.getByLabel("Chat message").press("Enter");
   await sleep(1500);
   check((await host.locator(".chat-pop").count()) === 0, "a muted viewer's message doesn't pop up");
-  await host.getByRole("button", { name: /^Chat/ }).click();
+  await host.getByRole("tab", { name: /^Chat/ }).click();
   check((await host.locator(".msg .text", { hasText: "muted but here" }).count()) === 1, "and is still in the chat");
   await quietMenu("Unmute chat pop-ups");
 
@@ -530,7 +530,7 @@ try {
   } else console.log("     (GIF search skipped: set KINO_GIPHY_KEY to test it)");
 
   // A link the server refuses says so, instead of blaming the format.
-  await host.getByRole("button", { name: /^Playlist/ }).click();
+  await host.getByRole("tab", { name: /^Playlist/ }).click();
   await host.getByRole("button", { name: "＋ Link" }).click();
   await host.getByPlaceholder("https://…").fill(`${theatre}/no-such-video.mp4`);
   await host.locator(".dialog .actions .primary").click();
@@ -624,7 +624,7 @@ try {
   check(movedDown, "Move down moves an item one place down");
 
   // Match my files (C-13.14): anyone can match their copies without adding them, and is told how many matched.
-  await viewer.getByRole("button", { name: /^Playlist/ }).click();
+  await viewer.getByRole("tab", { name: /^Playlist/ }).click();
   const [mc] = await Promise.all([viewer.waitForEvent("filechooser"), viewer.getByRole("button", { name: "Match my files…" }).click()]);
   await mc.setFiles({ name: "my copy.webm", mimeType: "video/webm", buffer: video });
   const matchedText = await viewer
@@ -697,7 +697,7 @@ try {
   check(viewerSub, "the viewer picks the shared subtitles and sees them");
   await host.locator(".subs-pop").getByRole("button", { name: "Close" }).click();
   await viewer.locator(".subs-pop").getByRole("button", { name: "Close" }).click();
-  await host.getByRole("button", { name: /^Viewers/ }).click();
+  await host.getByRole("tab", { name: /^Viewers/ }).click();
 
   // Screen settings (C-5.11): the host renames and limits the screen; every client follows; viewers see them read-only.
   await host.getByRole("button", { name: "Screen settings", exact: true }).click();
@@ -713,7 +713,7 @@ try {
     );
   check(renamed, "a renamed screen shows the new name for the viewer");
   await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
-  await viewer.getByRole("button", { name: /^Viewers/ }).click(); // settings, invite and the ready check are on the Viewers tab
+  await viewer.getByRole("tab", { name: /^Viewers/ }).click(); // settings, invite and the ready check are on the Viewers tab
   await viewer.getByRole("button", { name: "Settings…", exact: true }).click();
   const readOnly = (await viewer.getByText("Only the host or someone with permission can change these.").count()) > 0;
   const nameEditable = await viewer.locator(".dialog label.field", { hasText: "Name" }).locator("input").isEditable();
@@ -721,7 +721,7 @@ try {
   await viewer.locator(".dialog").getByRole("button", { name: "Done" }).click();
 
   // Ready check (C-11.19): the host asks, the viewer sees the tally and answers, the result shows.
-  await host.getByRole("button", { name: /^Viewers/ }).click();
+  await host.getByRole("tab", { name: /^Viewers/ }).click();
   await host.getByRole("button", { name: "Ready check" }).click();
   const prompt = await viewer
     .locator(".banner", { hasText: "asks: ready?" })
@@ -776,7 +776,7 @@ try {
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
     return page.locator(".menu");
   };
-  await host.getByRole("button", { name: /^Viewers/ }).click();
+  await host.getByRole("tab", { name: /^Viewers/ }).click();
   check((await host.locator(".viewer", { hasText: "Viewer" }).locator(".device-icon").count()) === 1, "viewer rows show a device icon");
   check((await host.locator(".viewer .ping-good, .viewer .ping-fair, .viewer .ping-poor").count()) >= 1, "pings have colour bands");
 
@@ -827,7 +827,7 @@ try {
   check(listed, "a new role appears on the roles page");
   if (shots) await host.screenshot({ path: join(shots, "e2e-roles.png") });
   await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
-  await viewer.getByRole("button", { name: /^Playlist/ }).click();
+  await viewer.getByRole("tab", { name: /^Playlist/ }).click();
   check(await viewer.getByRole("button", { name: "＋ Files" }).isDisabled(), "a viewer can't add files by default");
   await (await menuFor(host, "Viewer")).getByRole("menuitemcheckbox", { name: "DJ" }).click();
   const canAdd = await viewer
@@ -853,7 +853,7 @@ try {
   await (await menuFor(host, "Viewer")).getByRole("menuitem", { name: "Permissions…" }).click();
   await host.locator(".dialog").getByLabel("Send messages").selectOption("deny");
   await host.locator(".dialog").getByRole("button", { name: "Save" }).click();
-  await viewer.getByRole("button", { name: /^Chat/ }).click();
+  await viewer.getByRole("tab", { name: /^Chat/ }).click();
   const denied = await viewer
     .waitForFunction(
       () => document.querySelector("textarea[aria-label='Chat message']")?.placeholder === "You can't chat in this screen.",
@@ -888,7 +888,7 @@ try {
   await (await menuFor(host, "Viewer")).getByRole("menuitem", { name: "Make host…" }).click();
   check((await host.getByText("Make Viewer the host? You become co-host #1.").count()) === 1, "handing over asks first");
   await host.locator(".dialog").getByRole("button", { name: "Make host", exact: true }).click();
-  await viewer.getByRole("button", { name: /^Viewers/ }).click();
+  await viewer.getByRole("tab", { name: /^Viewers/ }).click();
   const viewerIsHost = await viewer
     .locator(".viewer", { hasText: "you" })
     .locator(".badge.host", { hasText: "host" })
@@ -910,7 +910,7 @@ try {
     );
   check(hostBack, "and hands it back");
   await (await menuFor(host, "Viewer")).getByRole("menuitem", { name: "Remove co-host" }).click();
-  await viewer.getByRole("button", { name: /^Chat/ }).click();
+  await viewer.getByRole("tab", { name: /^Chat/ }).click();
 
   // Viewer leaves; host sees it.
   await viewer.getByRole("button", { name: "Leave" }).click();
@@ -931,7 +931,7 @@ try {
   check(rejoined, "a pasted invite link in the code box joins the screen");
 
   // Kick (C-9.2): back to the lobby with the reason; they can come back.
-  await host.getByRole("button", { name: /^Viewers/ }).click();
+  await host.getByRole("tab", { name: /^Viewers/ }).click();
   await (await menuFor(host, "Viewer")).getByRole("menuitem", { name: "Kick" }).click();
   const kicked = await viewer
     .getByText("You were removed from the screen.")
@@ -1053,7 +1053,8 @@ try {
       () => false,
     );
   check(carried, "a new screen starts with the file that was playing alone");
-  check(/Playlist \(1\)/.test((await solo.locator(".side .tabs").textContent()) ?? ""), "as its first and only item");
+  const playlistTab = (await solo.getByRole("tab", { name: /^Playlist/ }).textContent()) ?? "";
+  check(/^Playlist\s*1$/.test(playlistTab.trim()), `as its first and only item (${playlistTab})`);
   await solo.waitForFunction(() => document.querySelector("video")?.readyState >= 1, null, { timeout: 15_000 });
   check(true, "and it is loaded as this viewer's copy");
   await solo.getByRole("button", { name: "Leave", exact: true }).click();

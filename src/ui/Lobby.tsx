@@ -13,6 +13,8 @@ import {
 } from "../core/net";
 import type { CreateScreenRequest, LobbyScreen, ResolveResponse } from "../core/protocol";
 import { Dialog } from "./common";
+import { Icon } from "./Icon";
+import { nextTheme, savedTheme, setTheme, THEME_NAMES, type ThemeChoice } from "./theme";
 import { droppedFiles } from "./ScreenView";
 import { pickMediaFile, PlayLinkDialog } from "./SoloView";
 
@@ -43,6 +45,7 @@ export function Lobby(props: Props) {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState<LobbyQuery>({ search: "", visibility: "all", theatreId: null, sort: "viewers" });
   const [code, setCode] = useState("");
+  const [theme, setThemeState] = useState<ThemeChoice>(savedTheme);
   const [creating, setCreating] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -104,20 +107,36 @@ export function Lobby(props: Props) {
     <div className="lobby">
       <header className="lobby-head">
         <div className="brand">
-          <img src="/kino.png" alt="" />
-          <div>
-            <h1>Kino</h1>
-            <div className="tag">Watch together, in sync. Everyone plays their own copy.</div>
-          </div>
+          <img src="/favicon.svg" alt="" width={40} height={40} />
+          <span className="wordmark">Kino</span>
         </div>
         <div className="spacer" />
-        <button className="btn ghost" onClick={onRename} title="Change your name">
-          {name ? `👤 ${name}` : "Set your name"}
+        <button className="chip name-chip" onClick={onRename} title="Change your name">
+          <Icon name="person" size={18} />
+          {name || "Set your name"}
+        </button>
+        <button
+          className="btn icon"
+          onClick={() => {
+            const next = nextTheme(theme);
+            setTheme(next);
+            setThemeState(next);
+          }}
+          title={`Theme: ${THEME_NAMES[theme]}. Click to change.`}
+          aria-label={`Theme: ${THEME_NAMES[theme]}`}
+        >
+          <Icon name={theme === "light" ? "lightMode" : theme === "dark" ? "darkMode" : "themeAuto"} />
         </button>
       </header>
 
+      <section className="hero">
+        <h1>Watch together, in sync.</h1>
+        <p className="muted">Everyone plays their own copy; Kino keeps you in step. Nothing is uploaded.</p>
+      </section>
+
       {message && (
-        <div className="card row" style={{ padding: "10px 14px", marginBottom: 14, borderColor: "var(--warn)" }}>
+        <div className="message-card" role="status">
+          <Icon name="info" />
           <span>{message}</span>
           <span className="spacer" />
           <button className="btn small ghost" onClick={onDismissMessage}>
@@ -126,35 +145,42 @@ export function Lobby(props: Props) {
         </div>
       )}
 
-      <section className="card lobby-actions">
-        <button className="btn primary" disabled={!network} onClick={() => setCreating(true)}>
-          ＋ Create a screen
-        </button>
-        <span className="muted small" style={{ margin: "0 6px" }}>
-          or
-        </span>
+      <section className="lobby-actions">
+        <div className="action-card create-card">
+          <h2>Start a screen</h2>
+          <p className="muted small">Pick a name; invite people with a code or a link.</p>
+          <button className="btn brand large" disabled={!network} onClick={() => setCreating(true)}>
+            <Icon name="add" />
+            Create a screen
+          </button>
+        </div>
         <form
-          className="row"
+          className="action-card join-card"
           onSubmit={(e) => {
             e.preventDefault();
             if (code.trim()) onJoinCode(code);
           }}
         >
-          <input
-            className="input code-input"
-            placeholder="CODE or link"
-            maxLength={300}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            aria-label="Screen code or invite link"
-          />
-          <button className="btn" disabled={!network || !code.trim()}>
-            Join
-          </button>
+          <h2>Join one</h2>
+          <p className="muted small">Type the 6-letter code, or paste an invite link.</p>
+          <div className="row join-row">
+            <input
+              className="input code-input"
+              placeholder="CODE or link"
+              maxLength={300}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              aria-label="Screen code or invite link"
+            />
+            <button className="btn primary large" disabled={!network || !code.trim()}>
+              Join
+            </button>
+          </div>
         </form>
       </section>
 
-      <div className="alone-line small" aria-label="Watch alone">
+      <div className="alone-line" aria-label="Watch alone">
+        <Icon name="movie" />
         {alone ? (
           <>
             <span className="muted">Playing alone:</span>
@@ -162,47 +188,73 @@ export function Lobby(props: Props) {
               {alone.title}
             </strong>
             <span className="muted">·</span>
-            <button className="link" onClick={props.onBackToVideo}>
+            <button className="btn small" onClick={props.onBackToVideo}>
               Back to video
             </button>
             <span className="muted">·</span>
-            <button className="link" onClick={props.onCloseAlone}>
+            <button className="btn small ghost" onClick={props.onCloseAlone}>
               Close
             </button>
-            {alone.file && <span className="muted">A screen you create now starts with it.</span>}
+            {alone.file && <span className="muted small">A screen you create now starts with it.</span>}
           </>
         ) : (
           <>
             <span className="muted">Watch alone:</span>
-            <button className="link" onClick={() => pickMediaFile(onOpenAlone)}>
+            <button className="btn small outlined" onClick={() => pickMediaFile(onOpenAlone)}>
+              <Icon name="file" size={18} />
               Open a file
             </button>
             <span className="muted">·</span>
-            <button className="link" onClick={() => setLinkOpen(true)}>
+            <button className="btn small outlined" onClick={() => setLinkOpen(true)}>
+              <Icon name="link" size={18} />
               Play a link
             </button>
-            <span className="muted">(or drop a file here)</span>
+            <span className="muted small">(or drop a file here)</span>
           </>
         )}
       </div>
 
+      <div className="screens-head">
+        <h2>Screens</h2>
+        <span className="spacer" />
+        <button
+          className="btn icon"
+          onClick={() => {
+            void refresh();
+            if (network) void network.probeAll().then(setProbes);
+          }}
+          title="Refresh"
+          aria-label="Refresh"
+        >
+          <Icon name="refresh" />
+        </button>
+      </div>
       <div className="filters">
-        <input
-          className="input search"
-          placeholder="Search screens, hosts or codes"
-          value={query.search}
-          onChange={(e) => setQuery({ ...query, search: e.target.value })}
-        />
+        <label className="search-bar">
+          <Icon name="search" />
+          <input
+            className="search"
+            placeholder="Search screens, hosts or codes"
+            value={query.search}
+            onChange={(e) => setQuery({ ...query, search: e.target.value })}
+          />
+        </label>
         <select
-          className="input"
+          className="chip-select"
           value={query.visibility}
           onChange={(e) => setQuery({ ...query, visibility: e.target.value as LobbyQuery["visibility"] })}
+          aria-label="Which screens"
         >
           <option value="all">All screens</option>
           <option value="public">Public</option>
           <option value="private">Private</option>
         </select>
-        <select className="input" value={query.theatreId ?? ""} onChange={(e) => setQuery({ ...query, theatreId: e.target.value || null })}>
+        <select
+          className="chip-select"
+          value={query.theatreId ?? ""}
+          onChange={(e) => setQuery({ ...query, theatreId: e.target.value || null })}
+          aria-label="Theatre"
+        >
           <option value="">All theatres</option>
           {network?.theatres.map((t) => (
             <option key={t.id} value={t.id}>
@@ -210,21 +262,16 @@ export function Lobby(props: Props) {
             </option>
           ))}
         </select>
-        <select className="input" value={query.sort} onChange={(e) => setQuery({ ...query, sort: e.target.value as LobbySort })}>
+        <select
+          className="chip-select"
+          value={query.sort}
+          onChange={(e) => setQuery({ ...query, sort: e.target.value as LobbySort })}
+          aria-label="Sort by"
+        >
           <option value="viewers">Most viewers</option>
           <option value="ping">Lowest ping</option>
           <option value="name">Name</option>
         </select>
-        <button
-          className="btn"
-          onClick={() => {
-            void refresh();
-            if (network) void network.probeAll().then(setProbes);
-          }}
-          title="Refresh"
-        >
-          ↻
-        </button>
       </div>
 
       <div className="theatres">
@@ -259,7 +306,11 @@ export function Lobby(props: Props) {
               <button key={e.key} className="card screen-row" disabled={full} onClick={() => join(e.theatre.id, e.screen)}>
                 <div>
                   <div className="name">
-                    {e.screen.visibility === "private" && "🔒 "}
+                    {e.screen.visibility === "private" && (
+                      <span className="lock" title="Private screen">
+                        <Icon name="lock" size={16} />
+                      </span>
+                    )}
                     {e.screen.name}
                   </div>
                   <div className="meta">
@@ -268,7 +319,10 @@ export function Lobby(props: Props) {
                     {e.pingMs !== null ? ` · ${Math.round(e.pingMs)} ms` : ""}
                   </div>
                 </div>
-                <div className="meta">{full ? "Full" : `${e.screen.viewers}/${e.screen.maxViewers}`}</div>
+                <div className="count">
+                  <Icon name="viewers" size={18} />
+                  {full ? "Full" : `${e.screen.viewers}/${e.screen.maxViewers}`}
+                </div>
               </button>
             );
           })

@@ -230,7 +230,14 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
   const showTab = (t: "viewers" | "playlist" | "chat") => {
     if (document.fullscreenElement) void document.exitFullscreen();
     setTab(t);
+    openPanel(true);
     if (t === "chat") setUnread(0);
+  };
+  // The side panel can be folded away to the rail (C-23.7.6; the owner found it couldn't be, 2026-12-03).
+  const [panelOpen, setPanelOpen] = useState(() => load(PANEL_KEY) !== "0");
+  const openPanel = (open: boolean) => {
+    setPanelOpen(open);
+    store(PANEL_KEY, open ? null : "0");
   };
 
   const togglePlay = useCallback(
@@ -483,7 +490,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
 
   return (
     <div
-      className="screen"
+      className={`screen${panelOpen ? "" : " panel-closed"}`}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return; // a playlist row being reordered, or text
         e.preventDefault();
@@ -499,38 +506,42 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
             <div className="title" title={item?.name}>
               {item?.name ?? "Nothing playing"}
             </div>
-            <div className="screen-line small">
-              <button className="link" onClick={() => setTab("viewers")} title="Show viewers">
-                {connected} viewer{connected === 1 ? "" : "s"}
-              </button>
-              <span className="sep">|</span>
-              <span className="screen-name" data-code={s.code} title={`Screen code ${s.code}`}>
-                {s.screen?.visibility === "private" && (
-                  <span title="Private screen" className="lock">
-                    <Icon name="lock" size={14} />
-                  </span>
-                )}
-                {s.screen?.name}
-              </span>
-              <span className="sep">|</span>
-              <span title="Round trip to the theatre">
-                <Ping rtt={Number.isFinite(s.clock.rttMs) ? s.clock.rttMs : null} />
-              </span>
-              <span>{theatre.name}</span>
-              {s.reconnecting && <span className="reconnecting">Reconnecting…</span>}
-            </div>
           </div>
-          <span className="spacer" />
-          {(s.can(Permissions.ScreenSettings) || s.can(Permissions.ScreenInvite)) && (
-            <button className="btn ghost" onClick={() => setSettingsOpen(true)} title="Invite and screen settings">
-              <Icon name="settings" />
-              Screen settings
+          <div className="screen-line room-pill">
+            <span className={`dot ${s.reconnecting ? "warn" : "ok"}`} aria-hidden="true" />
+            <span className="screen-name" data-code={s.code} title={`Screen code ${s.code}`}>
+              {s.screen?.visibility === "private" && (
+                <span title="Private screen" className="lock">
+                  <Icon name="lock" size={16} />
+                </span>
+              )}
+              {s.screen?.name}
+            </span>
+            <button className="link" onClick={() => showTab("viewers")} title="Show viewers">
+              {connected} viewer{connected === 1 ? "" : "s"}
             </button>
-          )}
-          <button className="btn ghost" onClick={() => onLeave()} title="Leave the screen">
-            <Icon name="leave" />
-            Leave
-          </button>
+            <span className="pill-extra" title="Round trip to the theatre">
+              <Ping rtt={Number.isFinite(s.clock.rttMs) ? s.clock.rttMs : null} />
+            </span>
+            <span className="pill-extra">{theatre.name}</span>
+            {s.reconnecting && <span className="reconnecting">Reconnecting…</span>}
+          </div>
+          <div className="top-actions">
+            {(s.can(Permissions.ScreenSettings) || s.can(Permissions.ScreenInvite)) && (
+              <button
+                className="btn icon"
+                onClick={() => setSettingsOpen(true)}
+                title="Invite and screen settings"
+                aria-label="Screen settings"
+              >
+                <Icon name="settings" />
+              </button>
+            )}
+            <button className="btn leave-btn" onClick={() => onLeave()} title="Leave the screen">
+              <Icon name="leave" size={20} />
+              Leave
+            </button>
+          </div>
         </div>
 
         <div className="video-box" ref={boxRef} onDoubleClick={(e) => onPicture(e.target) && fullscreen()} onClick={onVideoClick}>
@@ -725,24 +736,65 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
         />
       </div>
 
-      <aside className="side">
-        <div className="tabs" role="tablist">
-          <button className={tab === "viewers" ? "active" : ""} onClick={() => setTab("viewers")}>
-            Viewers ({s.viewers.filter((v) => v.connected !== false).length})
-          </button>
-          <button className={tab === "playlist" ? "active" : ""} onClick={() => setTab("playlist")}>
-            Playlist ({s.playlist.length})
-          </button>
+      <nav
+        className="tabs rail"
+        role="tablist"
+        aria-label="Side panel"
+        aria-orientation="vertical"
+        onKeyDown={(e) => {
+          // Arrow keys move between the tabs (C-23.7.6).
+          const order = ["viewers", "playlist", "chat"] as const;
+          const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          const next = order[(order.indexOf(tab) + step + order.length) % order.length]!;
+          showTab(next);
+          (e.currentTarget.querySelector(`[data-tab=${next}]`) as HTMLElement | null)?.focus();
+        }}
+      >
+        {(
+          [
+            [
+              "viewers",
+              "Viewers",
+              panelOpen && tab === "viewers" ? "viewersFilled" : "viewers",
+              s.viewers.filter((v) => v.connected !== false).length,
+              false,
+            ],
+            ["playlist", "Playlist", "playlist", s.playlist.length, false],
+            ["chat", "Chat", panelOpen && tab === "chat" ? "chatFilled" : "chat", unread, true],
+          ] as const
+        ).map(([key, label, icon, count, alert]) => (
           <button
-            className={tab === "chat" ? "active" : ""}
-            onClick={() => {
-              setTab("chat");
-              setUnread(0);
-            }}
+            key={key}
+            data-tab={key}
+            role="tab"
+            aria-selected={tab === key}
+            tabIndex={tab === key ? 0 : -1}
+            className={`rail-item${tab === key && panelOpen ? " active" : ""}`}
+            onClick={() => showTab(key)}
+            title={label}
           >
-            Chat{unread > 0 && <span className="unread">{unread > 99 ? "99+" : unread}</span>}
+            <span className="rail-label">{label}</span>
+            <span className="rail-icon">
+              <Icon name={icon} />
+              {count > 0 && <span className={alert ? "unread" : "count"}>{count > 99 ? "99+" : count}</span>}
+            </span>
           </button>
-        </div>
+        ))}
+        <span className="spacer" />
+        <button
+          className="btn icon rail-fold"
+          onClick={() => openPanel(!panelOpen)}
+          title={panelOpen ? "Fold the side panel" : "Open the side panel"}
+          aria-label={panelOpen ? "Fold the side panel" : "Open the side panel"}
+          aria-expanded={panelOpen}
+        >
+          <Icon name={panelOpen ? "dock" : "undock"} />
+        </button>
+      </nav>
+      <aside className="side" hidden={!panelOpen}>
+        <h2 className="side-title">{tab === "viewers" ? "Viewers" : tab === "playlist" ? "Playlist" : "Chat"}</h2>
         <div className="side-body chat-body" style={{ display: tab === "chat" ? undefined : "none" }}>
           <ChatPanel session={s} active={tab === "chat"} />
         </div>
@@ -847,6 +899,7 @@ function Controls(props: {
           <input
             ref={seekRef}
             className="seek"
+            style={{ "--pct": `${duration ? (Math.min(scrub ?? pos, duration) / duration) * 100 : 0}%` } as React.CSSProperties}
             type="range"
             min={0}
             max={duration ?? 0}
@@ -879,13 +932,13 @@ function Controls(props: {
       </div>
       <div className="bar">
         <button
-          className="btn icon ghost"
+          className={`btn play-main${playing ? " playing" : ""}`}
           disabled={!canToggle}
           onClick={props.onToggle}
           title={playing ? "Pause (Space or K)" : "Play (Space or K)"}
           aria-label={playing ? "Pause" : "Play"}
         >
-          <Icon name={playing ? "pause" : "play"} />
+          <Icon name={playing ? "pause" : "play"} size={28} />
         </button>
         <button
           className="btn icon ghost"
@@ -933,6 +986,7 @@ function Controls(props: {
         </button>
         <input
           className="volume"
+          style={{ "--pct": `${(v.muted ? 0 : v.volume) * 100}%` } as React.CSSProperties}
           type="range"
           min={0}
           max={1}
@@ -981,18 +1035,6 @@ function Controls(props: {
         >
           <Icon name="subtitles" />
         </button>
-        <button
-          className="btn icon ghost"
-          onClick={props.onChat}
-          title="Open chat"
-          aria-label={props.unread > 0 ? `Open chat, ${props.unread} unread` : "Open chat"}
-        >
-          <Icon name="chat" />
-          {props.unread > 0 && <span className="dot-count">{props.unread > 99 ? "99+" : props.unread}</span>}
-        </button>
-        <button className="btn icon ghost" onClick={props.onPlaylist} title="Open playlist" aria-label="Open playlist">
-          <Icon name="playlist" />
-        </button>
         <OffsetControl session={s} picture={props.picture} details={details} onDetails={showDetails} />
         <button className="btn icon ghost" onClick={props.onFullscreen} title="Fullscreen (F)" aria-label="Fullscreen">
           <Icon name={document.fullscreenElement ? "exitFullScreen" : "fullScreen"} />
@@ -1003,6 +1045,7 @@ function Controls(props: {
 }
 
 const OFFSET_KEY = "kino.offsetMs";
+const PANEL_KEY = "kino.panel";
 
 /** The remembered personal offset (ms), clamped to ±2000. */
 export function savedOffset(): number {

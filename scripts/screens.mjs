@@ -124,11 +124,11 @@ try {
       });
       await shoot(host, `06-screen-viewers-${tag}`);
       await step("playlist tab", async () => {
-        await host.getByRole("button", { name: /^Playlist/ }).click();
+        await host.getByRole("tab", { name: /^Playlist/ }).click();
         await shoot(host, `07-screen-playlist-${tag}`);
       });
       await step("chat tab", async () => {
-        await host.getByRole("button", { name: /^Chat/ }).click();
+        await host.getByRole("tab", { name: /^Chat/ }).click();
         await host
           .getByPlaceholder(/message/i)
           .first()
@@ -150,31 +150,31 @@ try {
         await host.keyboard.press("Escape");
       });
       await step("screen settings", async () => {
-        await host.getByRole("button", { name: /^Viewers/ }).click();
+        await host.getByRole("tab", { name: /^Viewers/ }).click();
         await host.getByRole("button", { name: "Screen settings", exact: true }).click();
         await shoot(host, `11-screen-settings-${tag}`);
         await host.keyboard.press("Escape");
       });
       await step("invite", async () => {
-        await host.getByRole("button", { name: /^Viewers/ }).click();
+        await host.getByRole("tab", { name: /^Viewers/ }).click();
         await host.getByRole("button", { name: "Invite…" }).click();
         await shoot(host, `12-invite-${tag}`);
         await host.keyboard.press("Escape");
       });
       await step("roles", async () => {
-        await host.getByRole("button", { name: /^Viewers/ }).click();
+        await host.getByRole("tab", { name: /^Viewers/ }).click();
         await host.getByRole("button", { name: /Roles/ }).first().click();
         await shoot(host, `13-roles-${tag}`);
         await host.keyboard.press("Escape");
       });
       await step("ready check", async () => {
-        await host.getByRole("button", { name: /^Viewers/ }).click();
+        await host.getByRole("tab", { name: /^Viewers/ }).click();
         await host.getByRole("button", { name: "Ready check" }).click();
         await host.waitForTimeout(800);
         await shoot(viewer, `14-ready-check-viewer-desktop-${scheme}`);
       });
       await step("fullscreen controls", async () => {
-        await host.getByRole("button", { name: /^Viewers/ }).click();
+        await host.getByRole("tab", { name: /^Viewers/ }).click();
         await host.mouse.move(400, 300);
         await shoot(host, `15-player-controls-${tag}`);
       });

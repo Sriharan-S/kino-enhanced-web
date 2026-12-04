@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 204 · 🟨 28 · ⬜ 62 · ⏸ 3 · — 1 (every row below, platform-only items and the design phase included).
+Rows: ✅ 205 · 🟨 40 · ⬜ 49 · ⏸ 3 · — 1 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -512,36 +512,36 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-23.0 | Gate check | C-23.0 | ⬜ |  | Record the date and the commit of every repo when the gate passes |
 | WEB-23.1 | UI/UX audit of every current screen | C-23.1 | ⬜ |  |  |
-| WEB-23.1.1 | Screen inventory with screenshots | C-23.1.1 | ⬜ |  |  |
+| WEB-23.1.1 | Screen inventory with screenshots | C-23.1.1 | 🟨 | `scripts/screens.mjs` | Before and after shots in `kino/design/audit/`; 15 surfaces, desktop and phone, dark and light |
 | WEB-23.1.2 | Heuristic review with severities | C-23.1.2 | ⬜ |  |  |
 | WEB-23.1.3 | Accessibility audit (automated and manual) | C-23.1.3 | ⬜ |  |  |
 | WEB-23.1.4 | Cross-platform consistency audit | C-23.1.4 | ⬜ |  |  |
 | WEB-23.1.5 | Task-time baseline for the core tasks | C-23.1.5 | ⬜ |  |  |
-| WEB-23.3 | Design language and tokens | C-23.3 | ⬜ |  | Columns = tokens wired into that platform |
-| WEB-23.3.1 | Colour, "Sky & stars", light and dark | C-23.3.1 | ⬜ |  |  |
-| WEB-23.3.2 | Typography | C-23.3.2 | ⬜ |  |  |
+| WEB-23.3 | Design language and tokens | C-23.3 | 🟨 | `ui/tokens.css` (generated) | Columns = tokens wired into that platform |
+| WEB-23.3.1 | Colour: the original Kino's ("Trinity"), light and dark | C-23.3.1 | 🟨 | `ui/tokens.css`, `ui/theme.ts` | Every M3 role, dark by default, light from the system or the lobby's theme button. Missing: the automated contrast check; checked by tests and screenshots on 2026-12-04, not by hand |
+| WEB-23.3.2 | Typography | C-23.3.2 | 🟨 | `ui/fonts/`, `ui/tokens.css` | Lexend (self-hosted, metric-matched fallback) and the M3 type scale; not every text uses the scale yet |
 | WEB-23.3.3 | Spacing and sizing | C-23.3.3 | ⬜ |  |  |
-| WEB-23.3.4 | Corner radius | C-23.3.4 | ⬜ |  |  |
+| WEB-23.3.4 | Corner radius | C-23.3.4 | 🟨 |  | M3 corner scale tokens |
 | WEB-23.3.5 | Elevation | C-23.3.5 | ⬜ |  |  |
-| WEB-23.3.6 | Motion | C-23.3.6 | ⬜ |  |  |
-| WEB-23.3.7 | Token pipeline (one source, generated per platform) | C-23.3.7 | ⬜ |  |  |
-| WEB-23.4 | Iconography and app icon | C-23.4 | 🟨 | `ui/icons.generated.ts`, `scripts/make-icons.mjs` | Pulled forward for the player bars and the Viewers tab: Fluent System Icons, the same as Windows; the rest still uses text and emoji |
+| WEB-23.3.6 | Motion | C-23.3.6 | 🟨 |  | M3 Expressive spring curves; reduced motion respected |
+| WEB-23.3.7 | Token pipeline (one source, generated per platform) | C-23.3.7 | 🟨 | `kino/design/build.mjs` | Not yet checked in CI |
+| WEB-23.4 | Iconography and app icon | C-23.4 | 🟨 | `ui/icons.generated.ts`, `scripts/make-icons.mjs` | Material Symbols Rounded (owner, 2026-12-04), 57 icons; the original Kino's logo as favicon and app icon. Missing: emoji and text symbols still used in places |
 | WEB-23.5 | Component library specification | C-23.5 | ⬜ |  | Sub-tasks C-23.5.1 to C-23.5.18 below |
 | WEB-23.6 | Layouts per form factor | C-23.6 | ⬜ |  |  |
-| WEB-23.6.2 | Responsive browser | C-23.6.2 | ⬜ |  |  |
+| WEB-23.6.2 | Responsive browser | C-23.6.2 | 🟨 |  | M3 compact below 840 px; other breakpoints and container queries not yet |
 | WEB-23.6.3 | Phone | C-23.6.3 | ⬜ |  | = phone browsers |
 | WEB-23.6.4 | Tablet | C-23.6.4 | ⬜ |  | = tablet browsers |
-| WEB-23.7 | Screen-by-screen redesign | C-23.7 | ⬜ |  | Sub-tasks C-23.7.1 to C-23.7.22 below |
+| WEB-23.7 | Screen-by-screen redesign | C-23.7 | 🟨 |  | First pass: lobby, screen view, controls, rail and side panel; inner panels, dialogs and overlays not yet; checked by tests and screenshots on 2026-12-04, not by hand |
 | WEB-23.8 | Accessibility, WCAG 2.2 AA | C-23.8 | ⬜ |  |  |
 | WEB-23.9 | Localisation readiness | C-23.9 | ⬜ |  |  |
-| WEB-23.10 | Per-platform implementation | C-23.10 | ⬜ |  | Material 3 Expressive, like the website (owner, 2026-12-03); includes the side panel relayout and a collapsible panel (C-23.7.6 to C-23.7.9) |
+| WEB-23.10 | Per-platform implementation | C-23.10 | 🟨 |  | Material 3 Expressive, like the website (owner, 2026-12-03); includes the side panel relayout and a collapsible panel (C-23.7.6 to C-23.7.9) |
 | WEB-23.11 | Visual regression testing | C-23.11 | ⬜ |  |  |
 | WEB-23.12 | Usability testing | C-23.12 | ⬜ |  |  |
 | WEB-23.13 | Rollout | C-23.13 | ⬜ |  |  |
-| WEB-23.P1 | CSS tokens generated from `design/tokens.json`; theme choice | C-23.10.2 | ⬜ | `ui/styles.css:2-40` |  |
-| WEB-23.P2 | Icons: an SVG sprite of Fluent System Icons instead of emoji | C-23.4 | ⬜ | `ui/*.tsx` |  |
+| WEB-23.P1 | CSS tokens generated from `design/tokens.json`; theme choice | C-23.10.2 | ✅ | `ui/tokens.css`, `ui/theme.ts`, `ui/styles.css` | Generated from `kino/design/build.mjs`; theme choice in the lobby (system, light, dark), stored as `kino.theme`; checked by tests and screenshots on 2026-12-04, not by hand |
+| WEB-23.P2 | Icons: Material Symbols instead of emoji | C-23.4 | 🟨 | `ui/*.tsx` | Generated paths (`scripts/make-icons.mjs`); some emoji and text symbols remain |
 | WEB-23.P3 | Component library in React, with a development-only gallery | C-23.5 | ⬜ | `ui/` |  |
-| WEB-23.P4 | Responsive layouts | C-23.6.2 to C-23.6.4 | ⬜ | `ui/styles.css` | One breakpoint (820 px) today |
+| WEB-23.P4 | Responsive layouts | C-23.6.2 to C-23.6.4 | 🟨 | `ui/styles.css` | 840 px (M3 compact) and 600 px; more to do |
 | WEB-23.P5 | Touch: targets, gestures and bottom sheets | C-23.6.3 | ⬜ |  |  |
 | WEB-23.P6 | Accessibility in the browser | C-23.8 | ⬜ | `ui/common.tsx:9-25`, `ui/ScreenView.tsx:328-335` |  |
 | WEB-23.P7 | Localisation: message catalogues | C-23.9 | ⬜ |  |  |
