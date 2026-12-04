@@ -187,7 +187,7 @@ export function SettingsDialog({ session: s, onClose }: { session: ScreenSession
           </p>
         )}
         <div className="field">
-          Diagnostics
+          <strong>Diagnostics</strong>
           <span className="muted small">
             A log of what this device received, sent and did with the video, for reporting a sync problem. It stays on this device until you
             download it, and doesn't include file names.

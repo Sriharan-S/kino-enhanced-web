@@ -531,7 +531,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-23.6.2 | Responsive browser | C-23.6.2 | 🟨 |  | M3 compact below 840 px; other breakpoints and container queries not yet |
 | WEB-23.6.3 | Phone | C-23.6.3 | ⬜ |  | = phone browsers |
 | WEB-23.6.4 | Tablet | C-23.6.4 | ⬜ |  | = tablet browsers |
-| WEB-23.7 | Screen-by-screen redesign | C-23.7 | 🟨 |  | First pass: lobby, screen view, controls, rail and side panel; inner panels, dialogs and overlays not yet; checked by tests and screenshots on 2026-12-04, not by hand |
+| WEB-23.7 | Screen-by-screen redesign | C-23.7 | 🟨 |  | First pass: lobby, screen view, controls, rail and side panel; blind UI review 1 fixes (light-dismiss popovers, phone sheets, chat box on phones, contrast, one settings entry); inner panels and dialogs not yet relaid out; checked by tests and screenshots on 2026-12-04, not by hand |
 | WEB-23.8 | Accessibility, WCAG 2.2 AA | C-23.8 | ⬜ |  |  |
 | WEB-23.9 | Localisation readiness | C-23.9 | ⬜ |  |  |
 | WEB-23.10 | Per-platform implementation | C-23.10 | 🟨 |  | Material 3 Expressive, like the website (owner, 2026-12-03); includes the side panel relayout and a collapsible panel (C-23.7.6 to C-23.7.9) |

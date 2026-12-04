@@ -16,7 +16,7 @@ import { isGifLink } from "../core/chat";
 import type { ScreenSession } from "../core/session";
 import { MediaController } from "../player/controller";
 import type { PlaybackSwitch } from "../player/switch";
-import { clockTime, Dialog, describeError, formatTime, useSubscribe } from "./common";
+import { useLightDismiss, clockTime, Dialog, describeError, formatTime, useSubscribe } from "./common";
 import { Icon } from "./Icon";
 import { ChatPanel } from "./Chat";
 import { ReadyBanner } from "./Ready";
@@ -527,16 +527,15 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
             {s.reconnecting && <span className="reconnecting">Reconnecting…</span>}
           </div>
           <div className="top-actions">
-            {(s.can(Permissions.ScreenSettings) || s.can(Permissions.ScreenInvite)) && (
-              <button
-                className="btn icon"
-                onClick={() => setSettingsOpen(true)}
-                title="Invite and screen settings"
-                aria-label="Screen settings"
-              >
-                <Icon name="settings" />
-              </button>
-            )}
+            {/* For everyone: without permission the settings are read-only, and Diagnostics is there too. */}
+            <button
+              className="btn icon"
+              onClick={() => setSettingsOpen(true)}
+              title="Screen settings and diagnostics"
+              aria-label="Screen settings"
+            >
+              <Icon name="settings" />
+            </button>
             <button className="btn leave-btn" onClick={() => onLeave()} title="Leave the screen">
               <Icon name="leave" size={20} />
               Leave
@@ -775,10 +774,13 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
             onClick={() => showTab(key)}
             title={label}
           >
-            <span className="rail-label">{label}</span>
+            <span className="rail-label">
+              {label}
+              {count > 0 && !alert && <span className="rail-count"> {count > 99 ? "99+" : count}</span>}
+            </span>
             <span className="rail-icon">
               <Icon name={icon} />
-              {count > 0 && <span className={alert ? "unread" : "count"}>{count > 99 ? "99+" : count}</span>}
+              {count > 0 && alert && <span className="unread">{count > 99 ? "99+" : count}</span>}
             </span>
           </button>
         ))}
@@ -800,12 +802,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
         </div>
         <div className="side-body" style={{ display: tab === "chat" ? "none" : undefined }}>
           {tab === "viewers" ? (
-            <Viewers
-              session={s}
-              onOpenRoles={() => setRolesOpen(true)}
-              onInvite={() => setInviteOpen(true)}
-              onSettings={() => setSettingsOpen(true)}
-            />
+            <Viewers session={s} onOpenRoles={() => setRolesOpen(true)} onInvite={() => setInviteOpen(true)} />
           ) : (
             <Playlist
               session={s}
@@ -935,7 +932,15 @@ function Controls(props: {
           className={`btn play-main${playing ? " playing" : ""}`}
           disabled={!canToggle}
           onClick={props.onToggle}
-          title={playing ? "Pause (Space or K)" : "Play (Space or K)"}
+          title={
+            canToggle
+              ? playing
+                ? "Pause (Space or K)"
+                : "Play (Space or K)"
+              : s.currentItem
+                ? "Only the host, or someone they allow, can play and pause"
+                : "Open something to watch first"
+          }
           aria-label={playing ? "Pause" : "Play"}
         >
           <Icon name={playing ? "pause" : "play"} size={28} />
@@ -998,7 +1003,7 @@ function Controls(props: {
           }}
           aria-label="Volume"
         />
-        {!quietInSync && (
+        {!quietInSync && zoneText(st.zone, st.drift) && (
           <span className="sync-readout" title={details ? "Sync status: drift from the shared timeline and current speed" : "Sync status"}>
             {zoneText(st.zone, st.drift)}
             {details && ["inSync", "correcting", "host", "settling"].includes(st.zone) ? ` · ${driftMs >= 0 ? "+" : ""}${driftMs} ms` : ""}
@@ -1028,6 +1033,7 @@ function Controls(props: {
         )}
         <button
           className={`btn icon ghost${props.subtitles ? " on" : ""}`}
+          data-pop="subs"
           disabled={props.subtitles === null}
           onClick={props.onSubtitles}
           title={props.subtitles === null ? "Subtitles: not for this item" : "Subtitles: source, timing, look"}
@@ -1067,6 +1073,8 @@ function OffsetControl({
   onDetails: (on: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  useLightDismiss(open, "picture", close);
   const [ms, setMs] = useState(s.engine.personalOffsetMs);
   const apply = (v: number) => {
     const clamped = Math.max(-2000, Math.min(2000, Math.round(v)));
@@ -1075,7 +1083,7 @@ function OffsetControl({
     store(OFFSET_KEY, clamped === 0 ? null : String(clamped));
   };
   return (
-    <span className="offset">
+    <span className="offset" data-pop="picture">
       <button
         className={`btn icon ghost ${ms !== 0 || (picture && !isDefaultView(picture.view)) ? "on" : ""}`}
         onClick={() => setOpen((o) => !o)}
@@ -1088,11 +1096,12 @@ function OffsetControl({
       </button>
       {open && (
         <div className="offset-pop card" role="dialog" aria-label="Picture and sound">
+          <h3 className="pop-title">Picture and sound</h3>
           {picture && <PicturePanel picture={picture} />}
           <div className="row">
             <strong className="small">Personal sync offset</strong>
             <span className="spacer" />
-            <span className="mono small">
+            <span className="value small">
               {ms > 0 ? "+" : ""}
               {ms} ms
             </span>
@@ -1106,10 +1115,6 @@ function OffsetControl({
             onChange={(e) => apply(Number(e.target.value))}
             aria-label="Offset in milliseconds"
           />
-          <p className="muted small">Only for you, never sent. Plus plays later (for example to match Bluetooth headphones).</p>
-          <label className="check">
-            <input type="checkbox" checked={details} onChange={(e) => onDetails(e.target.checked)} /> Show sync details (drift and speed)
-          </label>
           <div className="row">
             <button className="btn small" onClick={() => apply(ms - 50)}>
               −50
@@ -1118,10 +1123,16 @@ function OffsetControl({
               +50
             </button>
             <span className="spacer" />
-            <button className="btn small" disabled={ms === 0} onClick={() => apply(0)}>
+            <button className="btn small ghost" disabled={ms === 0} onClick={() => apply(0)}>
               Reset
             </button>
           </div>
+          <p className="muted small">Only for you, never sent. Plus plays later (for example to match Bluetooth headphones).</p>
+          <hr />
+          <label className="check small">
+            <input type="checkbox" checked={details} onChange={(e) => onDetails(e.target.checked)} />
+            <span>Show sync details (drift and speed)</span>
+          </label>
         </div>
       )}
     </span>
@@ -1204,9 +1215,9 @@ export function PicturePanel({ picture: p }: { picture: PictureProps }) {
   return (
     <div className="picture-panel">
       <div className="row">
-        <strong className="small">Picture</strong>
+        <strong className="small">Zoom</strong>
         <span className="spacer" />
-        <span className="mono small">{Math.round(v.zoom * 100)}%</span>
+        <span className="value small">{Math.round(v.zoom * 100)}%</span>
       </div>
       <input
         type="range"
@@ -1244,7 +1255,12 @@ export function PicturePanel({ picture: p }: { picture: PictureProps }) {
       <div className="row">
         <label className="small grow">
           Aspect
-          <select aria-label="Aspect" value={v.aspect} onChange={(e) => p.change({ aspect: e.target.value as ViewSettings["aspect"] })}>
+          <select
+            className="input compact"
+            aria-label="Aspect"
+            value={v.aspect}
+            onChange={(e) => p.change({ aspect: e.target.value as ViewSettings["aspect"] })}
+          >
             {ASPECTS.map((a) => (
               <option key={a} value={a}>
                 {ASPECT_NAMES[a]}
@@ -1254,7 +1270,12 @@ export function PicturePanel({ picture: p }: { picture: PictureProps }) {
         </label>
         <label className="small grow">
           Fit
-          <select aria-label="Fit" value={v.fit} onChange={(e) => p.change({ fit: e.target.value as ViewSettings["fit"] })}>
+          <select
+            className="input compact"
+            aria-label="Fit"
+            value={v.fit}
+            onChange={(e) => p.change({ fit: e.target.value as ViewSettings["fit"] })}
+          >
             {FITS.map((f) => (
               <option key={f} value={f}>
                 {FIT_NAMES[f]}
@@ -1263,12 +1284,13 @@ export function PicturePanel({ picture: p }: { picture: PictureProps }) {
           </select>
         </label>
       </div>
+      <label className="check small">
+        <input type="checkbox" checked={p.perFile} onChange={(e) => p.change({}, e.target.checked)} />
+        <span>Remember for this file only</span>
+      </label>
       <div className="row">
-        <label className="small">
-          <input type="checkbox" checked={p.perFile} onChange={(e) => p.change({}, e.target.checked)} /> Remember for this file only
-        </label>
         <span className="spacer" />
-        <button className="btn small" disabled={isDefaultView(v) && !p.perFile} onClick={p.reset}>
+        <button className="btn small ghost" disabled={isDefaultView(v) && !p.perFile} onClick={p.reset}>
           Reset to defaults
         </button>
       </div>

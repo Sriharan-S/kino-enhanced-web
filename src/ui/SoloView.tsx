@@ -9,7 +9,7 @@ import { subFormatOf } from "../core/subs";
 import { clampView, resetView, saveView, saveVolume, savedVolume, viewFor, type ViewSettings } from "../core/view";
 import type { SoloPlayer } from "../player/solo";
 import type { PlaybackSwitch } from "../player/switch";
-import { clockTime, Dialog, formatTime } from "./common";
+import { clockTime, Dialog, formatTime, useLightDismiss } from "./common";
 import { Icon } from "./Icon";
 import { bindSoloMediaSession } from "./mediaSession";
 import { droppedFiles, isDefaultView, PicturePanel, type PictureProps, usePictureBox, useWakeLock } from "./ScreenView";
@@ -424,6 +424,8 @@ function SoloControls(props: {
   const [hover, setHover] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
   const [pictureOpen, setPictureOpen] = useState(false);
+  const closePicture = useCallback(() => setPictureOpen(false), []);
+  useLightDismiss(pictureOpen, "picture", closePicture);
   const seekRef = useRef<HTMLInputElement>(null);
   const v = playback.video;
   const duration = playback.mediaDuration;
@@ -548,13 +550,14 @@ function SoloControls(props: {
         </button>
         <button
           className={`btn icon ghost${props.subtitles ? " on" : ""}`}
+          data-pop="subs"
           onClick={props.onSubtitles}
           title="Subtitles: source, timing, look"
           aria-label="Subtitles"
         >
           <Icon name="subtitles" />
         </button>
-        <span className="offset">
+        <span className="offset" data-pop="picture">
           <button
             className={`btn icon ghost ${pictureOn ? "on" : ""}`}
             onClick={() => setPictureOpen((o) => !o)}
@@ -566,6 +569,7 @@ function SoloControls(props: {
           </button>
           {pictureOpen && (
             <div className="offset-pop card" role="dialog" aria-label="Picture and sound">
+              <h3 className="pop-title">Picture and sound</h3>
               {props.picture ? <PicturePanel picture={props.picture} /> : <p className="muted small">Available once the file is ready.</p>}
               <p className="muted small">The personal sync offset is only for screens.</p>
             </div>

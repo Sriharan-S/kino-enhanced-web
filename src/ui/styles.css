@@ -283,7 +283,7 @@ input[type="range"] {
 .backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-scrim) var(--scrim-opacity, 40%), transparent);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -1255,9 +1255,10 @@ button.link:hover {
   color: var(--md-sys-color-on-surface-variant);
   margin-left: 6px;
 }
+/* The host: the brand primary (not the tertiary, which reads as red next to "in sync"). */
 .badge.host {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
 }
 .st-sync {
   color: var(--md-sys-color-success);
@@ -1336,7 +1337,7 @@ button.link:hover {
 
 /* ---- Chat ---- */
 
-.tabs .unread {
+.tabs:not(.rail) .unread {
   display: inline-block;
   min-width: 18px;
   margin-left: 6px;
@@ -1922,5 +1923,225 @@ button.link {
 @media (max-width: 599px) {
   .controls .volume {
     display: none;
+  }
+}
+
+/* ---- From the blind UI review (2026-12-04) ---- */
+
+/* Dark pages need a deeper scrim for a dialog to stand out. */
+:root[data-theme="dark"],
+:root:not([data-theme="light"]) {
+  --scrim-opacity: 60%;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --scrim-opacity: 40%;
+  }
+}
+:root[data-theme="light"] {
+  --scrim-opacity: 40%;
+}
+::selection {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+/* Popovers over the controls: a title, numbers in the brand font, themed selects, checkboxes beside their label,
+   one slider style (the M3 one used by seek and volume). */
+.pop-title {
+  margin: 0;
+  font: var(--md-sys-typescale-title-small-emphasized);
+  color: var(--md-sys-color-on-surface);
+}
+.value {
+  font-variant-numeric: tabular-nums;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.offset-pop,
+.subs-pop {
+  padding: 16px;
+  gap: 10px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background: var(--md-sys-color-surface-container-high);
+  max-height: calc(100dvh - 160px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.offset-pop hr,
+.picture-panel hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  margin: 2px 0;
+}
+select.input.compact {
+  min-height: 40px;
+  padding: 0 12px;
+  font: var(--md-sys-typescale-body-medium);
+}
+.picture-panel label.grow {
+  color: var(--md-sys-color-on-surface-variant);
+}
+label.check.small {
+  margin: 0;
+  align-items: flex-start;
+  color: var(--md-sys-color-on-surface);
+}
+label.check.small input {
+  flex: none;
+  margin: 1px 0 0;
+}
+.offset-pop input[type="range"],
+.subs-pop input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+.offset-pop input[type="range"]::-webkit-slider-runnable-track,
+.subs-pop input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 22%, var(--md-sys-color-surface-container-highest));
+}
+.offset-pop input[type="range"]::-webkit-slider-thumb,
+.subs-pop input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 4px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+}
+.offset-pop input[type="range"]::-moz-range-track,
+.subs-pop input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 22%, var(--md-sys-color-surface-container-highest));
+}
+.offset-pop input[type="range"]::-moz-range-progress,
+.subs-pop input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+}
+.offset-pop input[type="range"]::-moz-range-thumb,
+.subs-pop input[type="range"]::-moz-range-thumb {
+  width: 4px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+}
+
+/* A section in a dialog that is not a single field (Diagnostics): its heading over its text and button. */
+div.field {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin: 16px 0;
+}
+
+div.field > label.check {
+  margin: 2px 0;
+}
+.subs-pop label.field,
+.offset-pop label.field {
+  margin: 0;
+}
+
+/* A play button nobody here may press: the M3 disabled look (content 38%), not a pale gradient. */
+.btn.play-main:disabled {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+}
+
+/* Notices over the video: their secondary text in the inverse colours, readable. */
+.banner-meta {
+  color: color-mix(in srgb, var(--md-sys-color-inverse-on-surface) 80%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.banner .btn.small {
+  background: color-mix(in srgb, var(--md-sys-color-inverse-on-surface) 16%, transparent);
+  color: var(--md-sys-color-inverse-on-surface);
+}
+.banner .btn.small.primary {
+  background: var(--md-sys-color-inverse-primary);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+/* The rail: counts are plain text beside the label; only unread chat is a badge. */
+.rail-count {
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phones and narrow windows. */
+@media (max-width: 839px) {
+  /* The screen fills the viewport, so the panel (and the chat box at its bottom) stays on screen; a short screen
+     scrolls instead. */
+  .screen,
+  .screen.panel-closed {
+    height: 100dvh;
+    min-height: 640px;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .side,
+  .side[hidden] {
+    min-height: 0;
+  }
+  /* The room name trims with an ellipsis. */
+  .room-pill {
+    min-width: 0;
+  }
+  .screen-line .screen-name {
+    display: block;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .topbar {
+    padding: 8px 12px 8px 12px;
+  }
+  /* The "pick something" card fits the short video area. */
+  .overlay {
+    padding: 8px;
+  }
+  .overlay .box {
+    padding: 16px;
+  }
+  .overlay h3 {
+    font: var(--md-sys-typescale-title-medium);
+  }
+  .overlay .box p {
+    margin: 4px 0 12px;
+    font: var(--md-sys-typescale-body-medium);
+  }
+}
+@media (max-width: 599px) {
+  /* Popovers become bottom sheets: full width, inside the screen, scrolling. */
+  .offset-pop,
+  .subs-pop {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    top: auto;
+    width: auto;
+    max-height: 70dvh;
+    z-index: 40;
+    box-shadow: 0 -2px 24px rgb(0 0 0 / 0.4);
+  }
+}
+/* Touch: every control at least 48 px to tap. */
+@media (pointer: coarse) {
+  .btn,
+  .btn.small,
+  .btn.icon,
+  .btn.icon.small {
+    min-height: 48px;
+    min-width: 48px;
+  }
+  button.link {
+    min-height: 48px;
   }
 }

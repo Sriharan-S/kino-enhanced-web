@@ -60,17 +60,7 @@ export function Ping({ rtt }: { rtt: number | null | undefined }) {
 
 type Pending = { kind: "ban" | "makeHost"; viewer: ViewerInfo } | { kind: "permissions"; viewer: ViewerInfo } | null;
 
-export function Viewers({
-  session: s,
-  onOpenRoles,
-  onInvite,
-  onSettings,
-}: {
-  session: ScreenSession;
-  onOpenRoles: () => void;
-  onInvite: () => void;
-  onSettings: () => void;
-}) {
+export function Viewers({ session: s, onOpenRoles, onInvite }: { session: ScreenSession; onOpenRoles: () => void; onInvite: () => void }) {
   useSubscribe(s.changed);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
@@ -121,9 +111,6 @@ export function Viewers({
         <button className="btn small" onClick={onInvite}>
           <Icon name="invite" size={16} />
           Invite…
-        </button>
-        <button className="btn small" onClick={onSettings} title="Screen settings (read-only without permission) and diagnostics">
-          Settings…
         </button>
         {s.can(Permissions.ReadyCheck) && (
           <button
@@ -305,13 +292,14 @@ function ViewerMenu(props: {
   return (
     <div className="viewer-menu" ref={ref}>
       <button
-        className="btn small ghost"
+        className="btn icon ghost"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Actions for ${props.viewer.name}`}
+        title={`Actions for ${props.viewer.name}`}
         onClick={() => onToggle(!open)}
       >
-        ⋯
+        <Icon name="more" size={20} />
       </button>
       {open && (
         <div className="menu card" role="menu">

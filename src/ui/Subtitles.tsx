@@ -6,6 +6,8 @@ import { Permissions, type SubMeta } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
 import { type Cue, cuesAt, parseSubtitles, type SubFormat, subFormatOf } from "../core/subs";
 import type { Playback } from "../core/sync";
+import { useLightDismiss } from "./common";
+import { Icon } from "./Icon";
 
 /** What a viewer shows for one item (C-17.9). */
 export type SubChoice = { kind: "off" } | { kind: "shared"; id: string } | { kind: "own"; name: string; cues: Cue[] };
@@ -108,6 +110,7 @@ export function SubtitlesPanel({
   onOffset: (seconds: number) => void;
   onClose: () => void;
 }) {
+  useLightDismiss(true, "subs", onClose);
   const [share, setShare] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,12 +138,12 @@ export function SubtitlesPanel({
   };
 
   return (
-    <div className="subs-pop card" role="dialog" aria-label="Subtitles">
+    <div className="subs-pop card" role="dialog" aria-label="Subtitles" data-pop="subs">
       <div className="row">
-        <strong className="small">Subtitles</strong>
+        <h3 className="pop-title">Subtitles</h3>
         <span className="spacer" />
-        <button className="btn small ghost" onClick={onClose} aria-label="Close">
-          ✕
+        <button className="btn icon small ghost" onClick={onClose} aria-label="Close" title="Close">
+          <Icon name="close" size={20} />
         </button>
       </div>
       <div className="subs-choices" role="radiogroup" aria-label="Show">

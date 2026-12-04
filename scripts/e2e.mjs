@@ -364,7 +364,7 @@ try {
   }
 
   // Diagnostics (screen settings): a log of anchors, commands and player actions, downloaded as a text file.
-  await viewer.getByRole("button", { name: "Settings…", exact: true }).click();
+  await viewer.getByRole("button", { name: "Screen settings", exact: true }).click();
   const [dl] = await Promise.all([viewer.waitForEvent("download"), viewer.getByRole("button", { name: "Download diagnostics" }).click()]);
   const logText = readFileSync(await dl.path(), "utf8");
   check(
@@ -713,8 +713,8 @@ try {
     );
   check(renamed, "a renamed screen shows the new name for the viewer");
   await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
-  await viewer.getByRole("tab", { name: /^Viewers/ }).click(); // settings, invite and the ready check are on the Viewers tab
-  await viewer.getByRole("button", { name: "Settings…", exact: true }).click();
+  await viewer.getByRole("tab", { name: /^Viewers/ }).click(); // invite and the ready check are on the Viewers tab; settings on the top bar
+  await viewer.getByRole("button", { name: "Screen settings", exact: true }).click();
   const readOnly = (await viewer.getByText("Only the host or someone with permission can change these.").count()) > 0;
   const nameEditable = await viewer.locator(".dialog label.field", { hasText: "Name" }).locator("input").isEditable();
   check(readOnly && !nameEditable, "viewers without permission see the settings read-only");

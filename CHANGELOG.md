@@ -6,6 +6,13 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Player polish from a design review:** Picture and sound and Subtitles close with Esc or a click elsewhere, so
+  only one is open at a time (they no longer pile up or stay under a dialog); on phones they open as a sheet from the
+  bottom. Picture and sound has a title, tidier controls and the ±50 ms buttons under their slider. On phones the chat
+  box stays on screen and the "Pick something to watch" card fits. The ready check's count is readable and your answer
+  shows a check. A play button you can't use says why. Viewer and playlist counts sit beside the rail labels; only
+  unread chat is a red badge. Screen settings are on the top bar's gear only, which everyone now has (read-only
+  without permission). The host is shown in the brand purple, not red. Touch screens get 48 px controls.
 - **New look (Material 3 Expressive, the original Kino's brand):** its logo, colours and gradient, and the Lexend
   typeface; dark by default, with a theme button in the lobby (system, light, dark). The lobby has a headline, a
   "Start a screen" and a "Join one" card, a search bar and filter chips. In a screen, a room pill in the middle of the

@@ -117,7 +117,8 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
           maxLength={CHAT_MAX_CHARS}
           value={input}
           disabled={!canSend}
-          placeholder={blocked ?? "Message (Enter to send, Shift+Enter for a new line)"}
+          placeholder={blocked ?? "Message"}
+          title={blocked ?? "Enter sends; Shift+Enter starts a new line"}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

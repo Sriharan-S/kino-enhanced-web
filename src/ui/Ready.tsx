@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReadyCheck } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
 import { useSubscribe } from "./common";
+import { Icon } from "./Icon";
 
 const RESULT_MS = 5000;
 
@@ -46,7 +47,7 @@ export function ReadyBanner({ session: s, top }: { session: ScreenSession; top: 
       <div className="banner" style={{ top }} role="status">
         <span>
           <strong>{r.by}</strong> asks: ready?{" "}
-          <span className="muted">
+          <span className="banner-meta">
             {t.n} of {t.m} ready · {left} s
           </span>
         </span>
@@ -55,6 +56,7 @@ export function ReadyBanner({ session: s, top }: { session: ScreenSession; top: 
           aria-pressed={mine === true}
           onClick={() => s.answerReady(r.id, true)}
         >
+          {mine === true && <Icon name="check" size={16} />}
           Ready
         </button>
         <button
@@ -62,6 +64,7 @@ export function ReadyBanner({ session: s, top }: { session: ScreenSession; top: 
           aria-pressed={mine === false}
           onClick={() => s.answerReady(r.id, false)}
         >
+          {mine === false && <Icon name="check" size={16} />}
           Not yet
         </button>
       </div>

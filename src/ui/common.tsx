@@ -24,6 +24,31 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
   );
 }
 
+/**
+ * Light dismiss for a popover (Picture and sound, Subtitles): Escape, or a press anywhere outside the elements marked
+ * `data-pop={key}` (the popover and the button that opens it), closes it. Opening another popover or a dialog is such
+ * a press, so only one is ever open.
+ */
+export function useLightDismiss(open: boolean, key: string, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest(`[data-pop="${key}"]`)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open, key, onClose]);
+}
+
 /** Player time labels: hh:mm:ss, the same as the Windows app (C-12.12). */
 export function clockTime(seconds: number | null | undefined): string {
   const s = seconds === null || seconds === undefined || !Number.isFinite(seconds) ? 0 : Math.max(0, Math.floor(seconds));
