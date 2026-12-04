@@ -13,7 +13,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **IDs.** `WEB-x.y` is the web side of common task `C-x.y` (same numbers). `WEB-x.Pn` is **platform-only**: web
   work with no common task (the Common column says "Platform-only", or names the common task it serves). IDs are never
   renumbered or reused.
-- **Status.** ✅ done · 🟨 partial · ⬜ not started · ⏸ on hold. A row is ✅ only when it meets the master roadmap's
+- **Status.** ✅ done · 🟨 partial · ⬜ not started · ⏸ on hold · — not on this platform (by decision). A row is ✅ only when it meets the master roadmap's
   [definition of done](https://github.com/Sriharan-S/kino-enhanced/blob/main/ROADMAP.md#definition-of-done): implemented, covered by automated tests (or "UI: manual" for purely
   presentational criteria until WEB-21.5 adds UI tests), and verified by hand in a real browser.
 - **Updating.** Change a status only after looking at the code and tests. Change the same row's Web column in the
@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 201 · 🟨 28 · ⬜ 67 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 201 · 🟨 28 · ⬜ 65 · ⏸ 3 · — 1 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
 
@@ -79,7 +79,7 @@ Found in this audit:
 | 22 | No resume positions and no playback outside a screen. | WEB-13.21, WEB-13.22 |
 | 23 | YouTube items are named "YouTube {id}" instead of their title. | WEB-14.9 |
 | 24 | Playback errors say "format or codec not supported" without naming the codec, and there is no check when a file is added. | WEB-15.2, WEB-15.3 |
-| 25 | No volume boost above 100%. | WEB-16.5, WEB-16.P1 |
+| 25 | No volume boost above 100% (owner decision, 2026-12-04: the web won't have one). | WEB-16.5 |
 | 26 | The Content-Security-Policy allows the YouTube frame but its `script-src 'self'` blocks the IFrame API script, so YouTube work must change it. | WEB-14.P1, WEB-20.P2 |
 | 27 | No contract test reads `protocol/examples`. | WEB-2.3 |
 | 28 | No linter, although the old checklist (18.1) said "lint". | WEB-0.7, WEB-0.P1 |
@@ -127,9 +127,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 6. **Playlist parity:** WEB-13.2, WEB-13.P1, WEB-13.14, WEB-13.7, WEB-13.10, WEB-14.3, WEB-13.P2.
 7. **YouTube:** WEB-14.P1, WEB-14.5 to WEB-14.10.
 8. **Subtitles:** WEB-17.P1, WEB-17.1 to WEB-17.12.
-9. **Picture and sound:** WEB-16.1 to WEB-16.3, WEB-16.6 and WEB-12.11 done. Left: WEB-16.5 with WEB-16.P1 (boost: once a
-   `<video>` goes through Web Audio it can't leave, so a later link without CORS would play silent; it needs its own
-   element per item first) and WEB-12.5 (browsers have no audio track switching for most files).
+9. **Picture and sound:** WEB-16.1 to WEB-16.3, WEB-16.6 and WEB-12.11 done. Left: WEB-12.5 (browsers have no audio track switching for most files).
 10. **Formats:** WEB-15.2 and WEB-15.3 done. Left: WEB-15.4 (remux MKV for browsers that can't open it: a Matroska
     demuxer and fragmented MP4 muxer in a worker, through MSE) and WEB-15.5 (decode AC-3, E-AC-3 and DTS ourselves and
     play them in step with the picture); both are large and Chrome and Edge already open MKV.
@@ -408,10 +406,9 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-16.2 | Aspect ratio override | C-16.2 | ✅ | `core/view.ts` (`ASPECTS`) | Original, 16:9, 4:3, 21:9, 2.35:1, 1:1; the `<video>` is sized with `object-fit: fill`, so an override stretches. Unit |
 | WEB-16.3 | Fit modes | C-16.3 | ✅ | `core/view.ts` (`pictureBox`) | Fit, Fit width, Fit height, Stretch, Fill (crop); it follows the box size and the video's own size. Unit (all five), e2e (Fill covers the box) |
 | WEB-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `ui/ScreenView.tsx:418-433` | Slider and M; the volume is remembered on this device (mute is not); UI: manual |
-| WEB-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | ⬜ |  |  |
-| WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | 🟨 | `core/view.ts` (`viewFor`, `saveView`, `resetView`, `savedVolume`) | Zoom, pan, aspect and fit as defaults, or for one file with "Remember for this file only" (a link by its address, a file by name and length); "Reset to defaults" drops the file's override, and a second time the defaults. Volume, offset and subtitle settings are remembered as defaults only. Missing: boost acceptance (WEB-16.5). e2e |
+| WEB-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | — |  | Not on the web (owner decision, 2026-12-04): the volume stops at 100%. Windows keeps its boost |
+| WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | 🟨 | `core/view.ts` (`viewFor`, `saveView`, `resetView`, `savedVolume`) | Zoom, pan, aspect and fit as defaults, or for one file with "Remember for this file only" (a link by its address, a file by name and length); "Reset to defaults" drops the file's override, and a second time the defaults. Volume, offset and subtitle settings are remembered as defaults only. No boost on the web, so no boost acceptance. e2e |
 | WEB-16.7 | Local-only guarantee | C-16.7 | ✅ |  | Picture, volume, offset and subtitle settings stay in `localStorage`; no protocol message carries them |
-| WEB-16.P1 | Volume boost with Web Audio | Platform-only (C-16.5) | ⬜ |  | A `GainNode` after `createMediaElementSource`; links without CORS would play silent through it, so boost only local files and CORS-enabled links. Design first (found 2026-12-03): `createMediaElementSource` can't be undone, and the app keeps one `<video>` for its whole life (`ui/App.tsx`), so once boosted, a later link without CORS would play silent; boost needs its own element (or links loaded with `crossOrigin` once boosted) |
 
 ## WEB-17. Subtitles
 
@@ -599,7 +596,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | 18.9 | Chat, GIFs, reactions | WEB-18.1 to WEB-18.7 |
 | 18.10 | Roles, moderation, settings | WEB-5.11, WEB-7.x, WEB-8.x, WEB-9.x |
 | 18.11 | Subtitles | WEB-17.x, WEB-17.P1 |
-| 18.12 | Picture, sound, shortcuts | WEB-11.20, WEB-12.4 to WEB-12.7, WEB-16.x, WEB-16.P1 |
+| 18.12 | Picture, sound, shortcuts | WEB-11.20, WEB-12.4 to WEB-12.7, WEB-16.x |
 | 18.13 | Formats beyond the browser | WEB-15.2 to WEB-15.5 |
 
 ## Later / to be planned
