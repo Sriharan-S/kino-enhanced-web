@@ -83,7 +83,7 @@ Found in this audit:
 | 26 | The Content-Security-Policy allows the YouTube frame but its `script-src 'self'` blocks the IFrame API script, so YouTube work must change it. | WEB-14.P1, WEB-20.P2 |
 | 27 | No contract test reads `protocol/examples`. | WEB-2.3 |
 | 28 | No linter, although the old checklist (18.1) said "lint". | WEB-0.7, WEB-0.P1 |
-| 29 | Deploys run by hand (`npm run deploy`); CI has no deploy job, so "deployed from main" (main README) can't be confirmed from this repo. | WEB-20.2 |
+| 29 | Deploys ran by hand (`npm run deploy`). From 2026-12-07 Cloudflare Workers Builds deploys every push to `main` (set up in the dashboard, steps in the README); until it is connected and a build seen, "deployed from main" isn't confirmed. | WEB-20.2 |
 | 30 | No new-version prompt, no About or version display, no changelog. | WEB-20.4, WEB-20.7, WEB-0.11 |
 | 31 | The browser test runs on Chrome only (README claims Chrome, Edge, Firefox and Safari). | WEB-21.4, WEB-21.P1, WEB-20.P5 |
 | 32 | After `pagehide` the session is disposed; if the browser restores the page from its back/forward cache, it shows a dead screen. | WEB-5.P1 |
@@ -462,7 +462,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-20.1 | Release packages | C-20.1 | ✅ | `wrangler.jsonc`, `vite.config.ts` | `vite build` served by the `kino-web` static-assets Worker (SPA fallback) |
-| WEB-20.2 | Release pipeline in each repo's CI | C-20.2 | 🟨 | `package.json` (`deploy`) | `npm run deploy` by hand; no deploy job in CI |
+| WEB-20.2 | Release pipeline in each repo's CI | C-20.2 | 🟨 | `README.md` (Deploy), `.node-version`, `vite.config.ts` | Cloudflare Workers Builds on push to `main`: `npm run check && npm run build`, then `npx wrangler deploy`; the commit from `WORKERS_CI_COMMIT_SHA`. Connected in the dashboard by the owner; not yet seen running. No manual deploys (`npm run deploy` for emergencies only) |
 | WEB-20.4 | Update notice | C-20.4 | ✅ | `core/version.ts` (`watchForUpdates`), `vite.config.ts` (`version.json`), `ui/App.tsx` | Every 10 min and when the tab is shown, `/version.json` (no-store) is compared with the built-in commit; a bar offers Reload or Later and never reloads by itself; in a screen the reload rejoins it. Unit, e2e |
 | WEB-20.6 | Bundled theatre list matches `servers.json` | C-20.6 | ✅ | `core/net.ts:23-26` | Aurora and Nova |
 | WEB-20.7 | About: version, licence, credits, privacy | C-20.7 | ✅ | `ui/About.tsx` | From the lobby footer: version, deployed commit (linked) and build date, GPL-3.0-or-later, source, changelog, credits, what stays on the device and what is shared. e2e |
