@@ -111,6 +111,10 @@ export class ScreenSession {
   /** Stops the engine's ticker; null while joining and after leaving. */
   private loop: (() => void) | null = null;
   private bursting = false;
+  /** A close that arrived between the welcome and the ticker starting. */
+  private closedWhileJoining: { code: number; reason: string } | null = null;
+  /** Test hook: runs right after the welcome of a join (e.g. to drop the connection during its clock burst). */
+  static afterWelcomeForTest: ((s: ScreenSession) => void) | null = null;
   private status = new StatusReporter();
   private disposed = false;
   private token = "";
@@ -206,10 +210,19 @@ export class ScreenSession {
       this.quiet.useScreen(screenId);
       const welcome = await this.connect(password, claim);
       this.applyWelcome(welcome);
+      ScreenSession.afterWelcomeForTest?.(this);
       await this.pingBurst(this.settings.burstSamples);
+      // The connection may have closed during the burst (§14.3). If the theatre ended it (replaced 4000, rejected 4001),
+      // the join fails with that reason; a plain drop reconnects as usual once the loop runs.
+      const early = this.closedWhileJoining;
+      this.closedWhileJoining = null;
+      if (early && (early.code === 4000 || early.code === 4001)) {
+        throw new TheatreError(0, `connection closed (${early.reason})`, early.code === 4001 ? early.reason : null);
+      }
       this.engine.enabled = true;
       this.lastTick = this.lastResync = this.clock.localNowMs;
       this.loop = startTicker(this.settings.tickMs, () => this.tick());
+      if (early && this.conn) this.onConnectionClosed(this.conn, early.code, early.reason);
     } catch (e) {
       this.dispose();
       throw e;
@@ -287,7 +300,13 @@ export class ScreenSession {
   }
 
   private onConnectionClosed(conn: Connection, code: number, reason: string) {
-    if (conn !== this.conn || this.disposed || this.loop === null) return; // stale, leaving or still joining
+    if (conn !== this.conn || this.disposed) return; // stale or leaving
+    if (this.loop === null) {
+      // Still joining: before the welcome the join fails by itself; after it, the join handles this when the clock burst
+      // ends (it used to be dropped, leaving a session that looked joined but was offline).
+      this.closedWhileJoining = { code, reason };
+      return;
+    }
     diag.add("conn", `closed ${code} ${reason}`);
     if (code === 4000 || code === 4001) {
       this.end(code === 4000 ? "replaced" : reason);

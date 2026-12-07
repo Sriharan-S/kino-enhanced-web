@@ -143,6 +143,40 @@ describe.skipIf(!api)("live theatre", () => {
     }
   });
 
+  it("a drop during the join's clock burst reconnects instead of going quiet", { timeout: 60_000 }, async () => {
+    const { session: host, created } = await ScreenSession.create(
+      api!,
+      await identity(),
+      new SimPlayer(),
+      { name: "web join drop test", visibility: "public" },
+      "Host",
+    );
+    // The connection drops right after the welcome, while the join's clock burst runs.
+    ScreenSession.afterWelcomeForTest = (s) => s.simulateNetworkDrop();
+    let viewer: ScreenSession;
+    try {
+      viewer = await ScreenSession.joinResolved(
+        api!,
+        await identity(),
+        new SimPlayer(),
+        (await api!.resolve(created.code))!,
+        "Viewer",
+        null,
+      );
+    } finally {
+      ScreenSession.afterWelcomeForTest = null;
+    }
+    try {
+      await waitFor(() => viewer.reconnecting); // it used to stay offline, looking joined
+      await waitFor(() => !viewer.reconnecting, 20_000);
+      host.seek(150);
+      await waitFor(() => (viewer.engine.anchor?.position ?? 0) >= 150); // and it hears the screen again
+    } finally {
+      viewer.dispose();
+      host.dispose();
+    }
+  });
+
   it("reconnects silently after a network drop and keeps playing in sync (C-3.7)", { timeout: 60_000 }, async () => {
     const hp = livePlayer();
     const vp = livePlayer();
