@@ -7,7 +7,10 @@ import { defineConfig } from "vitest/config";
 // The version and deployed commit (C-20.7), built in, and written to /version.json so an open page can tell that a
 // newer build is out (C-20.4).
 const version = (JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string }).version;
+// Cloudflare Workers Builds (the production deploy, on every push to main) names the commit in WORKERS_CI_COMMIT_SHA.
 const commit = (() => {
+  const ci = process.env.WORKERS_CI_COMMIT_SHA;
+  if (ci) return ci.slice(0, 7);
   try {
     return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim() || "dev";
   } catch {

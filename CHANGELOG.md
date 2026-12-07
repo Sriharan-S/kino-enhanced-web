@@ -4,8 +4,11 @@ Kino for the web is deployed continuously to <https://kino-web.srie.workers.dev>
 that changes behaviour (C-0.11); the version in `package.json` moves with larger steps. The deployed commit is in
 About (lobby footer) and in `/version.json`.
 
-## Unreleased
+## 2026-12-07
 
+- **No gradients:** the play button, the seek bar, the lobby headline and "Create a screen" are in the brand's
+  primary colour; the lobby's coloured wash is gone; the fullscreen bars sit on a flat dark scrim.
+- **Deployed from GitHub:** every push to `main` now deploys through Cloudflare's builds, after the checks pass.
 - **Player polish from a design review:** Picture and sound and Subtitles close with Esc or a click elsewhere, so
   only one is open at a time (they no longer pile up or stay under a dialog); on phones they open as a sheet from the
   bottom. Picture and sound has a title, tidier controls and the ±50 ms buttons under their slider. On phones the chat
@@ -13,12 +16,12 @@ About (lobby footer) and in `/version.json`.
   shows a check. A play button you can't use says why. Viewer and playlist counts sit beside the rail labels; only
   unread chat is a red badge. Screen settings are on the top bar's gear only, which everyone now has (read-only
   without permission). The host is shown in the brand purple, not red. Touch screens get 48 px controls.
-- **New look (Material 3 Expressive, the original Kino's brand):** its logo, colours and gradient, and the Lexend
-  typeface; dark by default, with a theme button in the lobby (system, light, dark). The lobby has a headline, a
-  "Start a screen" and a "Join one" card, a search bar and filter chips. In a screen, a room pill in the middle of the
-  top bar shows the screen, its viewers, the ping and the theatre; a navigation rail at the right (Viewers,
-  Playlist, Chat, with counts) switches the side panel, which can now be folded; the play button and the seek bar
-  carry the brand gradient. Icons are Material Symbols. On phones the rail becomes a navigation bar under the video.
+- **New look (Material 3 Expressive, the original Kino's brand):** its logo, colours and the Lexend typeface; dark
+  by default, with a theme button in the lobby (system, light, dark). The lobby has a headline, a "Start a screen"
+  and a "Join one" card, a search bar and filter chips. In a screen, a room pill in the middle of the top bar shows the
+  screen, its viewers, the ping and the theatre; a navigation rail at the right (Viewers, Playlist, Chat, with
+  counts) switches the side panel, which can now be folded. Icons are Material Symbols. On phones the rail becomes a
+  navigation bar under the video.
 - **Watch alone:** play a file or a link without joining a screen. In the lobby: "Watch alone: Open a file · Play a
   link", or drop a file anywhere on the lobby. It plays at once in the usual player, with picture settings, volume,
   your own subtitles, fullscreen, shortcuts and the media keys; the top bar shows the file name and "Not in a screen",

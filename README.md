@@ -50,8 +50,35 @@ Point the app at a local theatre (from the main repo: `cd theatre && npx wrangle
 
 ### Deploy
 
-`npm run deploy` builds and deploys to Cloudflare as the `kino-web` static-assets Worker (free; requests for static
-files are unlimited). It uses whichever account `wrangler login` is signed in to.
+Production is deployed by Cloudflare from this repository: every push to `main` builds and deploys the `kino-web`
+static-assets Worker (free; requests for static files are unlimited) through Workers Builds. Nobody deploys by hand;
+`npm run deploy` is kept only for an emergency while Cloudflare's builds are down. After a push, `/version.json` on
+<https://kino-web.srie.workers.dev> shows the deployed commit.
+
+Workers Builds runs `npm run check && npm run build` (typecheck, lint, format, unit tests, build; a failure stops the
+deploy) and then `npx wrangler deploy`. Node is pinned by `.node-version` (24, as in CI). The commit in About and
+`/version.json` comes from `WORKERS_CI_COMMIT_SHA` there. The GitHub Actions CI (live theatre and browser tests)
+runs on the same push but doesn't hold the deploy back: keep `main` green.
+
+Setting it up (once, in the Cloudflare dashboard):
+
+1. **Workers & Pages**, open **kino-web**, then **Settings**, **Build** (or **Builds**), **Connect**.
+2. Pick GitHub, install and authorise the Cloudflare app for the account that owns this repository (it can be limited
+   to this one repository), and choose **kino-enhanced-web**.
+3. Build settings:
+
+   | Field | Value |
+   | --- | --- |
+   | Git branch | `main` |
+   | Build command | `npm run check && npm run build` |
+   | Deploy command | `npx wrangler deploy` (the default) |
+   | Non-production branch builds | off (or, if kept, the preview command `npx wrangler versions upload`, which never goes live) |
+   | Root directory | empty (the repository root) |
+   | API token | let Cloudflare create one |
+   | Build variables | none |
+
+   The Worker's name must stay `kino-web`, as in `wrangler.jsonc`, or the build fails.
+4. Save, then **Retry build** (or push to `main`) and check `/version.json`.
 
 ## Layout
 
