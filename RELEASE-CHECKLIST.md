@@ -1,7 +1,7 @@
 # Release test checklist (web)
 
 The manual part of a deployment that changes behaviour (C-21.6): what the browser test (`scripts/e2e.mjs`) can't see.
-Run it on <https://kino-web.srie.workers.dev> after deploying, then add a row to the record at the end. A second
+Run it on <https://app.kino.sriharan.me> after deploying, then add a row to the record at the end. A second
 device in the same screen is needed for the sync and chat checks: another browser profile, or the Windows app.
 
 Use test media, not personal files. Tick a box only after seeing it work; write what failed in the record.

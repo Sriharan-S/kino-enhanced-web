@@ -17,7 +17,8 @@ export interface TheatreEntry {
 
 export type DirectorySource = "live" | "cached" | "bundled";
 
-export const DIRECTORY_URL = "https://kino-directory.srie.workers.dev/servers.json";
+/** The theatre list: the site first, then its old address (the same Worker, kept for released apps). */
+export const DIRECTORY_URLS = ["https://kino.sriharan.me/servers.json", "https://kino-directory.srie.workers.dev/servers.json"];
 
 /** Used when the directory has never been reachable from this browser. */
 export const BUNDLED: TheatreEntry[] = [
@@ -62,16 +63,18 @@ export function parseDirectory(json: string): TheatreEntry[] | null {
 export async function loadTheatres(): Promise<{ theatres: TheatreEntry[]; source: DirectorySource }> {
   const override = new URLSearchParams(location.search).get("theatre");
   if (override && isAllowedUrl(override)) return { theatres: [{ id: "local", name: "Local", url: override }], source: "live" };
-  try {
-    const res = await fetchWithTimeout(DIRECTORY_URL, {}, 4000);
-    const text = await res.text();
-    const live = res.ok ? parseDirectory(text) : null;
-    if (live) {
-      store(CACHE_KEY, text);
-      return { theatres: live, source: "live" };
+  for (const url of DIRECTORY_URLS) {
+    try {
+      const res = await fetchWithTimeout(url, {}, 4000);
+      const text = await res.text();
+      const live = res.ok ? parseDirectory(text) : null;
+      if (live) {
+        store(CACHE_KEY, text);
+        return { theatres: live, source: "live" };
+      }
+    } catch {
+      // offline or blocked: try the next address, then the cache
     }
-  } catch {
-    // offline or blocked: fall through
   }
   const cached = load(CACHE_KEY);
   const parsed = cached ? parseDirectory(cached) : null;

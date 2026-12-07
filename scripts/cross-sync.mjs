@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 
-const app = process.argv[2] ?? "https://kino-web.srie.workers.dev";
+const app = process.argv[2] ?? "https://app.kino.sriharan.me";
 const theatre = process.argv[3] ?? "https://kino-aurora.srie.workers.dev";
 const work = resolve(process.argv[4] ?? join(process.env.TEMP ?? process.env.TMPDIR ?? ".", "kino-cross-sync"));
 const exe =

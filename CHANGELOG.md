@@ -1,8 +1,14 @@
 # Changelog
 
-Kino for the web is deployed continuously to <https://kino-web.srie.workers.dev>. Each entry is a production deployment
+Kino for the web is deployed continuously to <https://app.kino.sriharan.me>. Each entry is a production deployment
 that changes behaviour (C-0.11); the version in `package.json` moves with larger steps. The deployed commit is in
 About (lobby footer) and in `/version.json`.
+
+## Unreleased
+
+- **New address: <https://app.kino.sriharan.me>.** Invite links are now `https://kino.sriharan.me/join#…` (the Kino
+  site); links to the old addresses still open. The theatre list comes from kino.sriharan.me, then from its old
+  address. Your name and screens are kept per address, so the new address starts fresh.
 
 ## 2026-12-07
 

@@ -4,7 +4,7 @@ The browser client for [Kino Enhanced](https://github.com/Sriharan-S/kino-enhanc
 without installing anything. Everyone plays their own copy of the video; Kino only keeps playback in step. Video never
 leaves your device.
 
-**Open it: <https://kino-web.srie.workers.dev>**
+**Open it: <https://app.kino.sriharan.me>**
 
 Web and Windows viewers can share a screen: it's the same protocol, theatres and sync engine.
 
@@ -53,7 +53,7 @@ Point the app at a local theatre (from the main repo: `cd theatre && npx wrangle
 Production is deployed by Cloudflare from this repository: every push to `main` builds and deploys the `kino-web`
 static-assets Worker (free; requests for static files are unlimited) through Workers Builds. Nobody deploys by hand;
 `npm run deploy` is kept only for an emergency while Cloudflare's builds are down. After a push, `/version.json` on
-<https://kino-web.srie.workers.dev> shows the deployed commit.
+<https://app.kino.sriharan.me> shows the deployed commit.
 
 Workers Builds runs `npm run check && npm run build` (typecheck, lint, format, unit tests, build; a failure stops the
 deploy) and then `npx wrangler deploy`. Node is pinned by `.node-version` (24, as in CI). The commit in About and
@@ -78,6 +78,8 @@ Setting it up (once, in the Cloudflare dashboard):
    | Build variables | none |
 
    The Worker's name must stay `kino-web`, as in `wrangler.jsonc`, or the build fails.
+   Its address, `app.kino.sriharan.me`, is a custom domain declared in `wrangler.jsonc` (`routes`): a deploy
+   attaches it, and Cloudflare makes the DNS record and the certificate. Don't add a DNS record for it by hand.
 4. Save, then **Retry build** (or push to `main`) and check `/version.json`.
 
 ## Layout

@@ -115,7 +115,7 @@ export const youTubeWatchUrl = (id: string) => `https://www.youtube.com/watch?v=
 
 // ---- Invite links ------------------------------------------------------------------------------
 
-export const DIRECTORY_JOIN = "https://kino-directory.srie.workers.dev/join";
+export const DIRECTORY_JOIN = "https://kino.sriharan.me/join";
 
 export interface InviteLink {
   theatreId: string;

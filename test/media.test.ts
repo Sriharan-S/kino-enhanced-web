@@ -119,6 +119,8 @@ describe("invite links", () => {
   it.each([
     "kino://join/aurora/7K3QXM",
     "kino://join/aurora/7K3QXM/",
+    "https://kino.sriharan.me/join#aurora/7K3QXM",
+    "https://app.kino.sriharan.me/#aurora/7K3QXM",
     "https://kino-directory.srie.workers.dev/join#aurora/7K3QXM",
     "https://kino-directory.srie.workers.dev/join/#aurora/7k3qxm",
     "https://kino-web.srie.workers.dev/#aurora/7K3QXM",
@@ -143,7 +145,7 @@ describe("invite links", () => {
   it("builds both link forms", () => {
     const l = { theatreId: "aurora", code: "7K3QXM" };
     expect(appLink(l)).toBe("kino://join/aurora/7K3QXM");
-    expect(webLink(l)).toBe("https://kino-directory.srie.workers.dev/join#aurora/7K3QXM");
+    expect(webLink(l)).toBe("https://kino.sriharan.me/join#aurora/7K3QXM");
     expect(parseInvite(webLink(l))).toEqual(l);
   });
 });

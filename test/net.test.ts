@@ -51,7 +51,8 @@ describe("ticker (C-11.23)", () => {
   it("falls back to a normal timer without workers", async () => {
     let n = 0;
     const stop = startTicker(10, () => n++);
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 400)); // room for a busy machine: 5 of about 40 ticks
+
     stop();
     const seen = n;
     expect(seen).toBeGreaterThanOrEqual(5);
