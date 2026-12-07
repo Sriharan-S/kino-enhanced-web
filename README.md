@@ -25,7 +25,7 @@ Next: YouTube, chat and GIFs, roles and moderation, screen settings, subtitles, 
 browsers can't play natively (MKV with AC-3/DTS audio and similar).
 
 Browser support: current Chrome, Edge, Firefox and Safari. What plays depends on the browser's codecs: MP4 (H.264/AAC)
-and WebM play everywhere. For MKV and other formats, use Chrome or Edge, or [Kino for Windows](https://kino-directory.srie.workers.dev/download).
+and WebM play everywhere. For MKV and other formats, use Chrome or Edge, or [Kino for Windows](https://kino.sriharan.me/download).
 
 ## Develop
 

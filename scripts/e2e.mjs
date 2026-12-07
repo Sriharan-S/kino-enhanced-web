@@ -919,7 +919,7 @@ try {
   check(true, "viewer left and the host's list updated");
 
   // Pasting an invite link into the code box joins that screen (C-6.2).
-  await viewer.getByLabel("Screen code or invite link").fill(`https://kino-directory.srie.workers.dev/join#local/${code2.toLowerCase()}`);
+  await viewer.getByLabel("Screen code or invite link").fill(`https://kino.sriharan.me/join#local/${code2.toLowerCase()}`);
   await viewer.getByRole("button", { name: "Join", exact: true }).click();
   const rejoined = await viewer
     .locator(".topbar")

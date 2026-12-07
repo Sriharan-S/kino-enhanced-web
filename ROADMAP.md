@@ -5,7 +5,7 @@ The web checklist for [Kino Enhanced](https://github.com/Sriharan-S/kino-enhance
 each one lives in this repo, what tests cover it, the web-only work, and the plan for catching up with Windows.
 
 - Spec: [wiki docs](https://github.com/Sriharan-S/kino-enhanced/wiki/docs) (cited as §n; the web client is §21.1).
-- Live: <https://kino-web.srie.workers.dev>.
+- Live: <https://app.kino.sriharan.me>.
 - This file replaces section 18 of the old main README checklist; the mapping is at the end.
 
 ## How to use this roadmap
