@@ -195,9 +195,18 @@ describe.skipIf(!api)("live theatre", () => {
       "Host",
     );
     try {
-      const internals = host as unknown as { pingBurst(n: number): Promise<void>; runBurst(n: number): Promise<void> };
+      const internals = host as unknown as {
+        pingBurst(n: number): Promise<void>;
+        runBurst(n: number): Promise<void>;
+        send(type: string, data?: unknown): void;
+      };
       const runs = vi.spyOn(internals, "runBurst");
-      host.clock.rttMs = 1; // as if the last commit had measured 1 ms: any real path is a jump
+      // A path at least 50 ms long, whatever the theatre (a local one in CI answers in about 1 ms, which could never
+      // count as a jump): each ping says it left 50 ms earlier than it did.
+      const send = internals.send.bind(host);
+      internals.send = (type, data) =>
+        send(type, type === "ping" ? { ...(data as { t0: number }), t0: (data as { t0: number }).t0 - 50 } : data);
+      host.clock.rttMs = 1; // as if the last commit had measured 1 ms: the 50 ms path is a jump
       await internals.pingBurst(3);
       expect(host.rttJumpBursts).toBe(1);
       expect(runs.mock.calls.map((c) => c[0])).toEqual([3, 8]);
