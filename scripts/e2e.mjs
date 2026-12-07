@@ -181,11 +181,25 @@ try {
   await sleep(8000);
   s = await both();
   check(s.gap < 0.08, `still in sync 8 s later: ${(s.gap * 1000).toFixed(0)} ms apart`);
-  const readout = await viewer.locator(".sync-readout").first().textContent();
-  console.log(`     viewer readout: ${readout}`);
+  // Sync details (C-20.8): off by default (a release shows only the media, the controls and the notices); on shows
+  // the drift and speed numbers; the choice is remembered on this device. They sit in Picture and sound.
+  await viewer.getByTitle("Personal sync offset").click();
+  const details = viewer.getByLabel(/Show sync details/);
+  check(!(await details.isChecked()), "sync details are off by default");
+  const quiet =
+    (await viewer
+      .locator(".sync-readout")
+      .first()
+      .textContent({ timeout: 500 })
+      .catch(() => "")) ?? "";
+  check(!/ ms|%/.test(quiet), `sync details off: no numbers in the readout ("${quiet}")`);
+  await details.check();
+  await sleep(600);
+  const readout = (await viewer.locator(".sync-readout").first().textContent()) ?? "";
+  check(/ ms/.test(readout), `sync details on: drift shown (${readout})`);
+  check((await viewer.evaluate(() => localStorage.getItem("kino.syncDetails"))) === "1", "sync details choice remembered");
 
   // Personal offset (C-11.20): +500 ms makes this viewer's target 0.5 s later; it is remembered locally.
-  await viewer.getByTitle("Personal sync offset").click();
   for (let i = 0; i < 10; i++) await viewer.getByRole("button", { name: "+50", exact: true }).click();
   await sleep(1500);
   const offsetDrift = await viewer.locator(".sync-readout").first().textContent();
@@ -197,21 +211,6 @@ try {
     `offset applied to the target (${offsetDrift})`,
   );
   await viewer.getByRole("button", { name: "Reset", exact: true }).click();
-
-  // Sync details (C-20.8): off hides the drift and speed numbers (and "In sync" itself); remembered on this device.
-  await viewer.getByLabel(/Show sync details/).uncheck();
-  await sleep(600);
-  const quiet =
-    (await viewer
-      .locator(".sync-readout")
-      .first()
-      .textContent({ timeout: 500 })
-      .catch(() => "")) ?? "";
-  check(!/ ms|%/.test(quiet), `sync details off: no numbers in the readout ("${quiet}")`);
-  check((await viewer.evaluate(() => localStorage.getItem("kino.syncDetails"))) === "0", "sync details choice remembered");
-  await viewer.getByLabel(/Show sync details/).check();
-  await sleep(600);
-  check(/ ms/.test((await viewer.locator(".sync-readout").first().textContent()) ?? ""), "sync details on: drift shown again");
 
   // Picture settings (C-16.1 to C-16.3, C-16.6): Fill covers the box; it is remembered on this device; Reset undoes it.
   await viewer.getByLabel("Fit", { exact: true }).selectOption("fill");

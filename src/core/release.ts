@@ -1,9 +1,9 @@
-// What is on before the viewer chooses (C-20.8). For the final production release only the media, the controls and the
-// interactions are on; the diagnosis aids (the sync readout's drift and speed numbers) are off until turned on in
-// Picture and sound. Until then they stay on, for testing. The diagnostics log (C-19.8) is recorded either way.
+// What is on before the viewer chooses (C-20.8). Production shows only the media, the controls and the interactions;
+// the diagnosis aids (the sync readout's drift and speed numbers) are off until turned on in Picture and sound. The
+// diagnostics log (C-19.8) is recorded either way.
 
-/** Set to true for the final production release (owner decision, 2026-12-03). */
-export const PRODUCTION_DEFAULTS: boolean = false;
+/** Production defaults, from 2026-12-07 (owner decision, with Windows 0.2.0). */
+export const PRODUCTION_DEFAULTS: boolean = true;
 
 /** Where the viewer's choice is kept: "1" shown, "0" hidden; missing until chosen. */
 export const SYNC_DETAILS_KEY = "kino.syncDetails";

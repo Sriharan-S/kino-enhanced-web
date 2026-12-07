@@ -6,6 +6,8 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Sync numbers off by default:** the drift and speed under the video show only after you turn on "Show sync
+  details" in Picture and sound (as in Kino for Windows 0.2.0); a choice you made before is kept.
 - **New address: <https://app.kino.sriharan.me>.** Invite links are now `https://kino.sriharan.me/join#…` (the Kino
   site); links to the old addresses still open. The theatre list comes from kino.sriharan.me, then from its old
   address. Your name and screens are kept per address, so the new address starts fresh.
