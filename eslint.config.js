@@ -6,7 +6,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/", "node_modules/", "src/ui/icons.generated.ts"] },
+  { ignores: ["dist/", "node_modules/", ".wrangler/", "src/ui/icons.generated.ts"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

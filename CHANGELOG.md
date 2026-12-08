@@ -6,6 +6,10 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Fixed: turning on YouTube's controls (to change the quality)** said "This YouTube link isn't valid" and covered the
+  video, so nothing could be clicked. Kino asked the new player to seek and play before YouTube had taken the video
+  (YouTube answers that with an error, then plays anyway). Seeks and play now wait until the video is cued, the sync
+  engine resumes it on the shared timeline, and a YouTube error counts only if the video doesn't get ready within 2 s.
 - **GIF search without your own key:** search uses Kino's GIPHY key, kept as a secret on the app's server
   (`/api/gifs`); the browser never sees it. The "API key" setting is gone, and a key saved before is forgotten. Without
   the secret (the dev server, a fork) the picker says GIF search isn't available; pasted GIF links still work.

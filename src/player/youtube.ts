@@ -44,6 +44,9 @@ function loadApi(): Promise<any> {
   return api;
 }
 
+/** How long a YouTube error waits for the video to get ready anyway before it counts (see onPlayerError). */
+export const ERROR_GRACE_MS = 2000;
+
 /** The explanation for an IFrame API error code (C-14.10). */
 export function youTubeProblem(code: number): string {
   if (code === 101 || code === 150) return "The owner doesn't allow this video to be played outside YouTube.";
@@ -72,6 +75,14 @@ export class YouTubePlayback implements Playback {
   /** YouTube's own controls shown (its gear sets the quality and captions): the frame then takes the mouse. */
   nativeControls = false;
   private requested: string | null = null;
+  /**
+   * Between cueVideoById and YouTube accepting the video: seeks and play wait (YouTube answers a seek or play sent in
+   * that gap with error 2, "invalid parameter", and then plays anyway). The last seek is kept and sent once it's cued.
+   */
+  private cueing = false;
+  private pendingSeek: number | null = null;
+  /** An error waits ERROR_GRACE_MS: if the same video gets ready meanwhile, YouTube recovered and it's dropped. */
+  private errorTimer: ReturnType<typeof setTimeout> | null = null;
 
   onReady: ((videoId: string) => void) | null = null;
   onEnded: ((videoId: string) => void) | null = null;
@@ -114,10 +125,7 @@ export class YouTubePlayback implements Playback {
                 resolve();
               },
               onStateChange: (e: { data: number }) => this.onState(e.data),
-              onError: (e: { data: number }) => {
-                diag.add("youtube", `error ${e.data} for ${this.requested}`);
-                if (this.requested) this.onError?.(this.requested, youTubeProblem(e.data));
-              },
+              onError: (e: { data: number }) => this.onPlayerError(e.data),
             },
           });
           this.pending = made;
@@ -129,10 +137,25 @@ export class YouTubePlayback implements Playback {
             this.duration = p.getDuration() || 0;
             this.state = p.getPlayerState?.() ?? this.state;
             this.timeAt = performance.now();
+            // A missed cued event (the poll sees the state anyway): finish the cue here.
+            if (this.cueing && this.state === CUED && p.getVideoData?.()?.video_id === this.requested) this.onState(CUED);
           }, 200);
         }),
     );
     return this.init;
+  }
+
+  private onPlayerError(code: number) {
+    const id = this.requested;
+    diag.add("youtube", `error ${code} for ${id}`);
+    if (!id) return;
+    if (this.errorTimer) clearTimeout(this.errorTimer);
+    this.errorTimer = setTimeout(() => {
+      this.errorTimer = null;
+      if (this.requested !== id || this.videoId === id) return; // another video by now, or it played after all
+      this.cueing = false;
+      this.onError?.(id, youTubeProblem(code));
+    }, ERROR_GRACE_MS);
   }
 
   private onState(state: number) {
@@ -141,6 +164,18 @@ export class YouTubePlayback implements Playback {
     const id = this.requested;
     if (!id) return;
     if (state === CUED || state === PLAYING || state === PAUSED) {
+      if (this.errorTimer) {
+        diag.add("youtube", `${id} ready after an error: ignored`);
+        clearTimeout(this.errorTimer);
+        this.errorTimer = null;
+      }
+      if (this.cueing) {
+        // Accepted: now the waiting seek and play can go.
+        this.cueing = false;
+        if (this.pendingSeek !== null) this.player?.seekTo?.(this.pendingSeek, true);
+        this.pendingSeek = null;
+        if (this.wantPlaying) this.setPaused(false);
+      }
       if (this.videoId !== id) {
         this.videoId = id;
         this.onReady?.(id);
@@ -161,6 +196,8 @@ export class YouTubePlayback implements Playback {
     this.time = 0;
     this.duration = 0;
     this.wantPlaying = false;
+    this.pendingSeek = null;
+    this.cueing = true;
     await this.ensurePlayer();
     if (this.requested !== videoId) return;
     diag.add("youtube", `cue ${videoId}`);
@@ -171,6 +208,8 @@ export class YouTubePlayback implements Playback {
     this.requested = null;
     this.videoId = null;
     this.wantPlaying = false;
+    this.cueing = false;
+    this.pendingSeek = null;
     this.player?.stopVideo?.();
   }
 
@@ -184,7 +223,9 @@ export class YouTubePlayback implements Playback {
 
   /**
    * Shows or hides YouTube's own controls. Quality can't be set from the IFrame API any more (YouTube ignores it), but its
-   * gear menu can. The player is rebuilt with the same video at the same time; Kino keeps it on the shared timeline.
+   * gear menu can. The player is rebuilt with the same video, cued paused; the sync engine then sees it paused on a
+   * playing timeline and seeks it to the shared time plus its measured seek delay, and starts it, as after any load (a
+   * resume from here would land late: the timeline moves on while the new player loads).
    */
   async setNativeControls(on: boolean) {
     if (on === this.nativeControls) return;
@@ -192,8 +233,6 @@ export class YouTubePlayback implements Playback {
     this.element.classList.toggle("native", on);
     if (!this.player && !this.pending) return;
     const id = this.requested;
-    const t = this.position ?? 0;
-    const playing = this.wantPlaying;
     if (this.poll) clearInterval(this.poll);
     this.player?.destroy?.();
     this.pending?.destroy?.();
@@ -205,8 +244,6 @@ export class YouTubePlayback implements Playback {
     this.element.append(this.frameHost);
     if (!id) return;
     await this.load(id);
-    this.seek(t);
-    if (playing) this.setPaused(false);
   }
 
   /** A tap on the "Tap to start" prompt: a user gesture, so the browser lets it play. */
@@ -238,7 +275,7 @@ export class YouTubePlayback implements Playback {
 
   setPaused(paused: boolean) {
     this.wantPlaying = !paused;
-    if (!this.player) return;
+    if (!this.player || this.cueing) return; // sent once the video is cued
     if (paused) this.player.pauseVideo();
     else {
       this.player.playVideo();
@@ -254,7 +291,8 @@ export class YouTubePlayback implements Playback {
   seek(seconds: number) {
     this.time = Math.max(0, seconds);
     this.timeAt = performance.now();
-    this.player?.seekTo?.(this.time, true);
+    if (this.cueing) this.pendingSeek = this.time;
+    else this.player?.seekTo?.(this.time, true);
   }
 
   /** YouTube has only coarse rates; the engine never bends speed for it (rate correction is off). */
@@ -264,6 +302,7 @@ export class YouTubePlayback implements Playback {
     this.disposed = true;
     if (this.poll) clearInterval(this.poll);
     if (this.blockedTimer) clearTimeout(this.blockedTimer);
+    if (this.errorTimer) clearTimeout(this.errorTimer);
     this.player?.destroy?.();
     this.pending?.destroy?.();
     this.player = null;
