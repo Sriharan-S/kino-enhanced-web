@@ -247,7 +247,8 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
     openPanel(true);
     if (t === "chat") setUnread(0);
   };
-  // The side panel can be folded away to the rail (C-23.7.6; the owner found it couldn't be, 2026-12-03).
+  // The side panel opens from the tabs in the controls and closes with its ✕ (C-23.7.6; no rail beside the video since
+  // 2026-12-08, the owner's request).
   const [panelOpen, setPanelOpen] = useState(() => load(PANEL_KEY) !== "0");
   const openPanel = (open: boolean) => {
     setPanelOpen(open);
@@ -751,8 +752,14 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
           onToggle={() => togglePlay("play button")}
           onSeekBy={seekBy}
           onFullscreen={fullscreen}
-          onChat={() => showTab("chat")}
-          onPlaylist={() => showTab("playlist")}
+          panel={{
+            open: panelOpen,
+            tab,
+            viewers: s.viewers.filter((v) => v.connected !== false).length,
+            playlist: s.playlist.length,
+            unread,
+            onTab: showTab,
+          }}
           picture={pictureFor ? { ...picture, change: changePicture, reset: resetPicture } : null}
         />
       </div>
@@ -806,19 +813,19 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
             </span>
           </button>
         ))}
-        <span className="spacer" />
-        <button
-          className="btn icon rail-fold"
-          onClick={() => openPanel(!panelOpen)}
-          title={panelOpen ? "Fold the side panel" : "Open the side panel"}
-          aria-label={panelOpen ? "Fold the side panel" : "Open the side panel"}
-          aria-expanded={panelOpen}
-        >
-          <Icon name={panelOpen ? "dock" : "undock"} />
-        </button>
       </nav>
-      <aside className="side" hidden={!panelOpen}>
-        <h2 className="side-title">{tab === "viewers" ? "Viewers" : tab === "playlist" ? "Playlist" : "Chat"}</h2>
+      <aside className="side" id="side-panel" hidden={!panelOpen}>
+        <div className="side-head">
+          <h2 className="side-title">{tab === "viewers" ? "Viewers" : tab === "playlist" ? "Playlist" : "Chat"}</h2>
+          <button
+            className="btn icon ghost side-close"
+            onClick={() => openPanel(false)}
+            title="Close the side panel"
+            aria-label="Close the side panel"
+          >
+            <Icon name="close" />
+          </button>
+        </div>
         <div className="side-body chat-body" style={{ display: tab === "chat" ? undefined : "none" }}>
           <ChatPanel session={s} active={tab === "chat"} />
         </div>
@@ -868,8 +875,8 @@ function Controls(props: {
   onToggle: () => void;
   onSeekBy: (seconds: number) => void;
   onFullscreen: () => void;
-  onChat: () => void;
-  onPlaylist: () => void;
+  /** The side panel's tabs, at the right of the controls (owner request 2026-12-08: no rail beside the video). */
+  panel: PanelTabs;
   /** The picture settings, or null when they don't apply (no item, or YouTube). */
   picture: PictureProps | null;
 }) {
@@ -1067,7 +1074,69 @@ function Controls(props: {
         <button className="btn icon ghost" onClick={props.onFullscreen} title="Fullscreen (F)" aria-label="Fullscreen">
           <Icon name={document.fullscreenElement ? "exitFullScreen" : "fullScreen"} />
         </button>
+        <PanelTabButtons {...props.panel} />
       </div>
+    </div>
+  );
+}
+
+type PanelTab = "viewers" | "playlist" | "chat";
+interface PanelTabs {
+  open: boolean;
+  tab: PanelTab;
+  viewers: number;
+  playlist: number;
+  unread: number;
+  onTab: (t: PanelTab) => void;
+}
+
+/**
+ * Viewers, Playlist and Chat as icon tabs at the right of the controls: one opens the side panel on it (leaving
+ * fullscreen), another switches it; the panel's ✕ closes it. Counts sit on the icons (unread chat in the accent).
+ * Narrow screens hide these and keep the tab row under the video (.rail).
+ */
+function PanelTabButtons({ open, tab, viewers, playlist, unread, onTab }: PanelTabs) {
+  const items = [
+    ["viewers", "Viewers", open && tab === "viewers" ? "viewersFilled" : "viewers", viewers, false],
+    ["playlist", "Playlist", "playlist", playlist, false],
+    ["chat", "Chat", open && tab === "chat" ? "chatFilled" : "chat", unread, true],
+  ] as const;
+  return (
+    <div
+      className="tabs panel-tabs"
+      role="tablist"
+      aria-label="Side panel"
+      onKeyDown={(e) => {
+        const order = ["viewers", "playlist", "chat"] as const;
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const next = order[(order.indexOf(tab) + step + order.length) % order.length]!;
+        onTab(next);
+        (e.currentTarget.querySelector(`[data-tab=${next}]`) as HTMLElement | null)?.focus();
+      }}
+    >
+      {items.map(([key, label, icon, count, alert]) => (
+        <button
+          key={key}
+          data-tab={key}
+          role="tab"
+          aria-selected={open && tab === key}
+          aria-controls="side-panel"
+          tabIndex={tab === key ? 0 : -1}
+          className={`btn icon ghost panel-tab${open && tab === key ? " on" : ""}`}
+          onClick={(e) => {
+            onTab(key);
+            // A mouse click lets go of focus, so Space plays or pauses again (a focused button keeps Space).
+            if (e.detail > 0) e.currentTarget.blur();
+          }}
+          title={open && tab === key ? label : `${label}: open in the side panel`}
+        >
+          <Icon name={icon} />
+          <span className="sr-only">{label}</span>
+          {count > 0 && <span className={alert ? "unread" : "count"}>{count > 99 ? "99+" : count}</span>}
+        </button>
+      ))}
     </div>
   );
 }

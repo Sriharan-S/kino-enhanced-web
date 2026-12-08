@@ -6,6 +6,9 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **No more strip beside the video:** Viewers, Playlist and Chat are now icons at the right end of the player's controls,
+  with their counts (unread chat in the accent colour). One opens the side panel on it; the panel's ✕ closes it, and
+  the video takes the whole width. On narrow screens the tab row under the video stays as it was.
 - **New chat pop-ups:** messages over the video now sit at the bottom left, each with the person's initial in their
   colour and their name (in the same colour) above the message or GIF, on a flat dark bubble. The mute button is now an
   icon that shows only while the pointer is near the pop-ups. Clicking a pop-up opens the chat (and leaves fullscreen).

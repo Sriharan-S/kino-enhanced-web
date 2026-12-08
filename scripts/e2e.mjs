@@ -347,8 +347,17 @@ try {
     await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     check(!(await host.evaluate(() => document.querySelector(".stage")?.classList.contains("idle"))), "fullscreen controls show at first");
     await host.locator("body").press(" ");
-    await sleep(3800);
-    const hidden = await host.evaluate(() => document.querySelector(".stage")?.classList.contains("idle"));
+    // The 3 s count from when it plays (the start is scheduled by the theatre), then up to a 1 s re-check.
+    await sleep(2500);
+    const early = await host.evaluate(() => document.querySelector(".stage")?.classList.contains("idle"));
+    const hidden =
+      !early &&
+      (await host
+        .waitForFunction(() => document.querySelector(".stage")?.classList.contains("idle"), null, { timeout: 4000 })
+        .then(
+          () => true,
+          () => false,
+        ));
     await host.mouse.move(300, 300);
     await host.mouse.move(320, 310);
     await sleep(300);
@@ -391,7 +400,7 @@ try {
   await host.getByLabel("Chat message").fill("hello from the host");
   await host.getByLabel("Chat message").press("Enter");
   const badge = await viewer
-    .locator(".tabs .unread")
+    .locator(".panel-tabs .unread")
     .textContent({ timeout: 10_000 })
     .catch(() => null);
   check(badge === "1", `viewer's Chat tab shows 1 unread (${badge})`);
@@ -458,7 +467,7 @@ try {
       () => false,
     );
   check(got, "viewer sees the host's message");
-  check((await viewer.locator(".tabs .unread").count()) === 0, "opening Chat clears the unread count");
+  check((await viewer.locator(".panel-tabs .unread").count()) === 0, "opening Chat clears the unread count");
   const history = await viewer.locator(".msg.system", { hasText: "Now playing" }).count();
   check(history > 0, "a late joiner sees messages from before they joined (history)");
   const systemCount = await host.locator(".msg.system").count();
