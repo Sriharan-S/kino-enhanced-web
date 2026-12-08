@@ -1045,8 +1045,17 @@ button.link:hover {
 .controls .gap-left {
   margin-left: 12px;
 }
+/* The readout gives way first (ellipsis), so a long one ("In sync · +12 ms · 100.3%") never wraps the bar's buttons
+   onto a second line, which would also make the video jump in height. A wrapping row breaks lines on the items'
+   bases, so its basis is 0 and it grows into the free space (ahead of the spacer after it). */
 .controls .sync-readout {
   margin-left: 12px;
+  flex: 1000 1 0;
+  min-width: 0;
+  max-width: max-content; /* grows only to its text, so the pill doesn't stretch */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .controls .btn.icon {
   position: relative;
