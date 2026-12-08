@@ -408,11 +408,48 @@ try {
       ? { right: Math.round(box.right - p.right), bottom: Math.round(box.bottom - p.bottom), left: Math.round(p.left - box.left) }
       : null;
   });
+  check(!!corner && corner.left < 30 && corner.bottom < 30 && corner.right > 100, `it sits at the bottom left (${JSON.stringify(corner)})`);
+  const look = await viewer.evaluate(() => {
+    const p = document.querySelector(".chat-pop");
+    return {
+      avatar: p?.querySelector(".chat-pop-avatar")?.textContent ?? null,
+      who: p?.querySelector(".chat-pop-who")?.textContent ?? null,
+      sameColour:
+        !!p &&
+        getComputedStyle(p.querySelector(".chat-pop-avatar")).backgroundColor === getComputedStyle(p.querySelector(".chat-pop-who")).color,
+    };
+  });
   check(
-    !!corner && corner.right < 30 && corner.bottom < 30 && corner.left > 100,
-    `it sits at the bottom right (${JSON.stringify(corner)})`,
+    look.avatar === "H" && look.who === "Host" && look.sameColour,
+    `the bubble has the initial and the name in one colour (${JSON.stringify(look)})`,
   );
-  await viewer.getByRole("tab", { name: /^Chat/ }).click();
+  // The mute icon shows only while the pointer is near the bubbles.
+  const popBox = await viewer.locator(".chat-pop").first().boundingBox();
+  const vbox = await viewer.locator(".video-box").boundingBox();
+  const muteOpacity = () => viewer.evaluate(() => getComputedStyle(document.querySelector(".chat-pop-mute")).opacity);
+  await viewer.mouse.move(vbox.x + vbox.width - 20, vbox.y + 20);
+  await sleep(300);
+  const far = await muteOpacity();
+  await viewer.mouse.move(popBox.x + popBox.width + 20, popBox.y + popBox.height / 2);
+  await sleep(300);
+  const near = await muteOpacity();
+  if (shots)
+    await viewer.screenshot({
+      path: join(shots, "e2e-popup.png"),
+      clip: { x: vbox.x, y: vbox.y + vbox.height - 160, width: 520, height: 160 },
+    });
+  check(far === "0" && near === "1", `the mute icon shows only near the pop-ups (far ${far}, near ${near})`);
+  // A click on the bubble opens the chat.
+  await viewer.locator(".chat-pop .chat-pop-body").first().click();
+  const chatOpen = await viewer
+    .waitForFunction(() => document.querySelector("[role=tab][aria-selected=true]")?.textContent?.startsWith("Chat"), null, {
+      timeout: 5000,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(chatOpen, "clicking a pop-up opens the Chat tab");
   const got = await viewer
     .locator(".msg .text", { hasText: "hello from the host" })
     .waitFor({ timeout: 10_000 })

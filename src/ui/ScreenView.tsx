@@ -13,6 +13,7 @@ import {
 import { load, store, type TheatreEntry } from "../core/net";
 import { type ChatMessage, expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
 import { isGifLink } from "../core/chat";
+import { chatColor, chatInitial } from "../core/chatColors";
 import type { ScreenSession } from "../core/session";
 import { MediaController } from "../player/controller";
 import type { PlaybackSwitch } from "../player/switch";
@@ -90,6 +91,19 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
     if (dialogOpen && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   }, [dialogOpen]);
   const stageRef = useRef<HTMLDivElement>(null);
+  const popsRef = useRef<HTMLDivElement>(null);
+  // The pointer near the chat pop-ups shows their mute icons (no state: a class on the stack).
+  const onPopsPointer = (e: React.PointerEvent) => {
+    const el = popsRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const near =
+      e.clientX >= r.left - POPS_NEAR_PX &&
+      e.clientX <= r.right + POPS_NEAR_PX &&
+      e.clientY >= r.top - POPS_NEAR_PX &&
+      e.clientY <= r.bottom + POPS_NEAR_PX;
+    el.classList.toggle("near", near);
+  };
   const boxRef = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
   // Subtitles (C-17): a choice per item, shared files' lines once downloaded, the look and offsets (this device only).
@@ -543,7 +557,14 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
           </div>
         </div>
 
-        <div className="video-box" ref={boxRef} onDoubleClick={(e) => onPicture(e.target) && fullscreen()} onClick={onVideoClick}>
+        <div
+          className="video-box"
+          ref={boxRef}
+          onDoubleClick={(e) => onPicture(e.target) && fullscreen()}
+          onClick={onVideoClick}
+          onPointerMove={onPopsPointer}
+          onPointerLeave={() => popsRef.current?.classList.remove("near")}
+        >
           {hold && hold.length > 0 && (
             <div className="banner">
               <span>⏸ Waiting for {hold.join(", ")}</span>
@@ -676,7 +697,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
               </div>
             ))}
           </div>
-          {/* Bottom right: notices, and below them others' chat messages and GIFs (C-18.8). */}
+          {/* Bottom right: notices. Bottom left: others' chat messages and GIFs (C-18.8). */}
           <div className="corner-stack">
             <div className="toast-stack">
               {toasts.map((t) => (
@@ -685,15 +706,16 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
                 </div>
               ))}
             </div>
-            <ChatPops
-              session={s}
-              pops={pops.filter((m) => !s.quiet.silenced(m.from))}
-              onOpen={() => {
-                setPops([]);
-                showTab("chat");
-              }}
-            />
           </div>
+          <ChatPops
+            session={s}
+            popsRef={popsRef}
+            pops={pops.filter((m) => !s.quiet.silenced(m.from))}
+            onOpen={() => {
+              setPops([]);
+              showTab("chat");
+            }}
+          />
         </div>
 
         {subsOpen && item && item.kind !== "youtube" && (
@@ -1140,48 +1162,63 @@ function OffsetControl({
 }
 
 /**
- * Others' messages and GIFs over the video, bottom right (C-18.8); each can mute its sender's pop-ups here. A GIF shows
- * on its own, with the sender's name on it, without a card behind it.
+ * Others' messages and GIFs over the video, bottom left (C-18.8; the owner's design, 2026-12-08, the same on every
+ * client). Each bubble: the person's initial in their colour, then their name (in that colour) over the message, or
+ * over the GIF. A click opens the chat. The mute icon shows only while the pointer is near the bubbles (`.near`, set
+ * by the video box from the pointer's position, so the area around them still takes the video's clicks).
  */
-function ChatPops({ session: s, pops, onOpen }: { session: ScreenSession; pops: ChatMessage[]; onOpen: () => void }) {
+function ChatPops({
+  session: s,
+  pops,
+  onOpen,
+  popsRef,
+}: {
+  session: ScreenSession;
+  pops: ChatMessage[];
+  onOpen: () => void;
+  popsRef: React.RefObject<HTMLDivElement | null>;
+}) {
   if (pops.length === 0) return null;
   return (
-    <div className="chat-pops" role="log" aria-label="New messages">
+    <div className="chat-pops" role="log" aria-label="New messages" ref={popsRef}>
       {pops.map((m) => {
         const gif = m.kind === "gif" && m.gif && isGifLink(m.gif.url) ? m.gif : null;
-        const mute = m.from && (
-          <button
-            className="btn small ghost chat-pop-mute"
-            onClick={() => s.quiet.set(m.from!, "mute")}
-            title={`Mute pop-ups from ${m.name} (their messages stay in the chat)`}
-            aria-label={`Mute pop-ups from ${m.name}`}
-          >
-            <Icon name="mute" size={16} />
-          </button>
-        );
-        if (gif)
-          return (
-            <div key={m.id} className="chat-pop gif">
-              <button className="chat-pop-body" onClick={onOpen} title="Open chat">
-                <img src={gif.url} alt={gif.title ?? "GIF"} referrerPolicy="no-referrer" />
-                <span className="chat-pop-who">{m.name}</span>
-              </button>
-              {mute}
-            </div>
-          );
+        const color = chatColor(m.from);
+        const said = gif ? `${m.name} sent a GIF` : `${m.name}: ${m.kind === "gif" ? "sent a GIF" : m.text}`;
         return (
-          <div key={m.id} className="chat-pop card">
-            <button className="chat-pop-body" onClick={onOpen} title="Open chat">
-              <strong>{m.name}</strong>
-              <span className="chat-pop-text">{m.kind === "gif" ? "sent a GIF" : m.text}</span>
+          <div key={m.id} className={`chat-pop${gif ? " gif" : ""}`} style={{ "--who": color } as React.CSSProperties}>
+            <button className="chat-pop-body" onClick={onOpen} title="Open the chat" aria-label={`${said}. Open the chat`}>
+              <span className="chat-pop-avatar" aria-hidden="true">
+                {chatInitial(m.name)}
+              </span>
+              <span className="chat-pop-main">
+                <span className="chat-pop-who">{m.name}</span>
+                {gif ? (
+                  <img src={gif.url} alt={gif.title ?? "GIF"} referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="chat-pop-text">{m.kind === "gif" ? "sent a GIF" : m.text}</span>
+                )}
+              </span>
             </button>
-            {mute}
+            {m.from && (
+              <button
+                className="chat-pop-mute"
+                onClick={() => s.quiet.set(m.from!, "mute")}
+                title={`Mute pop-ups from ${m.name} (their messages stay in the chat)`}
+                aria-label={`Mute pop-ups from ${m.name}`}
+              >
+                <Icon name="mute" size={16} />
+              </button>
+            )}
           </div>
         );
       })}
     </div>
   );
 }
+
+/** How far from the bubbles the pointer counts as "near" them (the mute icons show). */
+const POPS_NEAR_PX = 48;
 
 export interface PictureProps {
   view: ViewSettings;

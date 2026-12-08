@@ -6,6 +6,10 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **New chat pop-ups:** messages over the video now sit at the bottom left, each with the person's initial in their
+  colour and their name (in the same colour) above the message or GIF, on a flat dark bubble. The mute button is now an
+  icon that shows only while the pointer is near the pop-ups. Clicking a pop-up opens the chat (and leaves fullscreen).
+  The colours are the same in every Kino app.
 - **YouTube stays closer in sync:** YouTube can't change speed, so a drift between 0.5 and 1.5 s used to stay ("Catching
   up") until it grew past 1.5 s. Now a drift that stays over 0.5 s for 6 s gets one seek (as in Kino for Windows and
   Android).
