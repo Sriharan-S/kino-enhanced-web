@@ -1040,6 +1040,7 @@ function Controls(props: {
           </span>
         )}
         <span className="spacer" />
+        <PanelTabButtons {...props.panel} />
         {playback.usingYouTube ? (
           <button
             className={`btn icon ghost${playback.youtube.nativeControls ? " on" : ""}`}
@@ -1074,7 +1075,6 @@ function Controls(props: {
         <button className="btn icon ghost" onClick={props.onFullscreen} title="Fullscreen (F)" aria-label="Fullscreen">
           <Icon name={document.fullscreenElement ? "exitFullScreen" : "fullScreen"} />
         </button>
-        <PanelTabButtons {...props.panel} />
       </div>
     </div>
   );
@@ -1091,8 +1091,9 @@ interface PanelTabs {
 }
 
 /**
- * Viewers, Playlist and Chat as icon tabs at the right of the controls: one opens the side panel on it (leaving
- * fullscreen), another switches it; the panel's ✕ closes it. Counts sit on the icons (unread chat in the accent).
+ * Viewers, Playlist and Chat as icon tabs in the controls, just left of the right-hand group (a divider between).
+ * One opens the side panel on it (leaving fullscreen), another switches it; the panel's ✕ closes it. Counts sit on
+ * the icons (unread chat in the accent).
  * Narrow screens hide these and keep the tab row under the video (.rail).
  */
 function PanelTabButtons({ open, tab, viewers, playlist, unread, onTab }: PanelTabs) {
