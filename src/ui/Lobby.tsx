@@ -332,7 +332,7 @@ export function Lobby(props: Props) {
       <footer className="footer">
         Kino syncs playback only; video never leaves your device. Prefer an app?{" "}
         <a href="https://kino.sriharan.me/download" target="_blank" rel="noreferrer">
-          Download Kino for Windows
+          Get Kino for Windows or Android
         </a>
         {" · "}
         <a href="https://github.com/Sriharan-S/kino-enhanced" target="_blank" rel="noreferrer">
