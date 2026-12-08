@@ -1,5 +1,5 @@
 // Browser end-to-end test: two headless browser profiles (host and viewer) in one screen, playing a generated video.
-//   npm run build && npx vite preview --port 4173   (in one terminal)
+//   npm run build && npx wrangler dev --port 4173 --inspector-port 9230   (the app and its Worker, in one terminal)
 //   npx wrangler dev                                 (theatre, in the main repo's theatre/)
 //   node scripts/e2e.mjs [appUrl] [theatreUrl] [screenshotDir]
 // Uses the installed Microsoft Edge (or Chrome with KINO_BROWSER=chrome); nothing is downloaded.
@@ -505,11 +505,11 @@ try {
   check((await host.locator(".msg .text", { hasText: "muted but here" }).count()) === 1, "and is still in the chat");
   await quietMenu("Unmute chat pop-ups");
 
-  // GIF search with the user's own GIPHY key (C-18.4); only when a key is provided.
-  if (process.env.KINO_GIPHY_KEY) {
-    await host.getByRole("button", { name: "GIF", exact: true }).click();
-    await host.getByPlaceholder("GIPHY API key").fill(process.env.KINO_GIPHY_KEY);
-    await host.locator(".gif-picker").getByRole("button", { name: "Save" }).click();
+  // GIF search (C-18.4) goes through the app's own Worker (/api/gifs), which holds Kino's GIPHY key. With the key
+  // (KINO_GIF_SEARCH=1: CI with the GIPHY_API_KEY secret) results come back; without it the picker says so.
+  await host.getByRole("button", { name: "GIF", exact: true }).click();
+  check((await host.getByPlaceholder("GIPHY API key").count()) === 0, "there is no GIPHY key setting");
+  if (process.env.KINO_GIF_SEARCH === "1") {
     const first = host.locator(".gif-cell").first();
     const found = await first.waitFor({ timeout: 15_000 }).then(
       () => true,
@@ -526,7 +526,17 @@ try {
         );
       check(two, "a GIF picked from search reaches the viewer");
     }
-  } else console.log("     (GIF search skipped: set KINO_GIPHY_KEY to test it)");
+  } else {
+    const said = await host
+      .locator(".gif-picker .error-text", { hasText: "GIF search isn't available here" })
+      .waitFor({ timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(said, "without a GIPHY key on the server, the picker says GIF search isn't available");
+    await host.locator(".gif-picker").getByRole("button", { name: "Close" }).click();
+  }
 
   // A link the server refuses says so, instead of blaming the format.
   await host.getByRole("tab", { name: /^Playlist/ }).click();

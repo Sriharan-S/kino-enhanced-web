@@ -59,10 +59,14 @@ jobs:
       - name: Browser test (two headless Chrome profiles)
         run: |
           npx vite build
-          npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          # The app as production serves it: static files plus the Worker (/api/gifs), with Kino's GIPHY key when the
+          # repository has the GIPHY_API_KEY secret (forks and pull requests from forks don't).
+          if [ -n "$GIPHY_API_KEY" ]; then echo "GIPHY_API_KEY=$GIPHY_API_KEY" > .dev.vars; export KINO_GIF_SEARCH=1; fi
+          npx wrangler dev --port 4173 --inspector-port 9230 > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
           node scripts/e2e.mjs http://localhost:4173 http://127.0.0.1:8787
         env:
           KINO_BROWSER: chrome
+          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
       - if: failure()
         run: cat kino/theatre/wrangler.log preview.log || true

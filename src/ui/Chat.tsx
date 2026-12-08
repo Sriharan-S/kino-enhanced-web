@@ -1,12 +1,13 @@
 // The Chat tab (spec §18): messages, history, system messages, reactions, GIFs and pasted GIF links.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CHAT_MAX_CHARS, cleanChatText, type GifResult, gifFromLink, isGifLink, REACTIONS, searchGiphy } from "../core/chat";
-import { load, store } from "../core/net";
+import { CHAT_MAX_CHARS, cleanChatText, type GifResult, gifFromLink, isGifLink, REACTIONS, searchGifs } from "../core/chat";
+import { store } from "../core/net";
 import { type ChatMessage, Permissions } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
 import { describeError, useSubscribe } from "./common";
 
-const GIPHY_KEY = "kino.giphyKey";
+// Before 2026-12-08 each person pasted their own GIPHY key; Kino has its own now (the Worker's secret). Forget theirs.
+store("kino.giphyKey", null);
 
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -215,32 +216,25 @@ function Message({ m, mine, session: s }: { m: ChatMessage; mine: boolean; sessi
 }
 
 function GifPicker({ onPick, onClose }: { onPick: (r: GifResult) => void; onClose: () => void }) {
-  const [key, setKey] = useState(() => load(GIPHY_KEY) ?? "");
-  const [editingKey, setEditingKey] = useState(() => !load(GIPHY_KEY));
-  const [draftKey, setDraftKey] = useState(key);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GifResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const run = useCallback(
-    (q: string, signal: AbortSignal) => {
-      setError(null);
-      searchGiphy(key, q, signal).then(setResults, (e: unknown) => {
-        if (!signal.aborted) setError(e instanceof Error ? e.message : String(e));
-      });
-    },
-    [key],
-  );
+  const run = useCallback((q: string, signal: AbortSignal) => {
+    setError(null);
+    searchGifs(q, signal).then(setResults, (e: unknown) => {
+      if (!signal.aborted) setError(e instanceof Error ? e.message : String(e));
+    });
+  }, []);
 
   useEffect(() => {
-    if (!key || editingKey) return;
     const ctl = new AbortController();
     const t = setTimeout(() => run(query, ctl.signal), query ? 350 : 0);
     return () => {
       clearTimeout(t);
       ctl.abort();
     };
-  }, [key, editingKey, query, run]);
+  }, [query, run]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -253,77 +247,30 @@ function GifPicker({ onPick, onClose }: { onPick: (r: GifResult) => void; onClos
       <div className="row">
         <strong>GIFs</strong>
         <span className="spacer" />
-        {!editingKey && (
-          <button className="btn small ghost" onClick={() => setEditingKey(true)}>
-            API key
-          </button>
-        )}
         <button className="btn small ghost" onClick={onClose} aria-label="Close">
           ✕
         </button>
       </div>
-      {editingKey ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const k = draftKey.trim();
-            if (!k) return;
-            store(GIPHY_KEY, k);
-            setKey(k);
-            setEditingKey(false);
-          }}
-        >
-          <p className="small muted">
-            GIF search uses GIPHY with your own free API key (from{" "}
-            <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">
-              developers.giphy.com
-            </a>
-            ). It is stored only in this browser. Pasting a GIPHY or Tenor GIF link into chat works without a key.
-          </p>
-          <input className="input" value={draftKey} onChange={(e) => setDraftKey(e.target.value)} placeholder="GIPHY API key" autoFocus />
-          <div className="row" style={{ marginTop: 8, justifyContent: "flex-end" }}>
-            {key && (
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => {
-                  store(GIPHY_KEY, null);
-                  setKey("");
-                  setDraftKey("");
-                }}
-              >
-                Remove key
-              </button>
-            )}
-            <button className="btn small primary" disabled={!draftKey.trim()}>
-              Save
-            </button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <input
-            className="input"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search GIPHY (trending when empty)"
-            autoFocus
-          />
-          {error && <p className="error-text small">{error}</p>}
-          <div className="gif-grid">
-            {results === null && !error && <p className="muted small">Loading…</p>}
-            {results?.length === 0 && <p className="muted small">No GIFs found.</p>}
-            {results?.map((r) => (
-              <button key={r.gif.url} className="gif-cell" onClick={() => onPick(r)} title={r.gif.title ?? "GIF"}>
-                <img src={r.previewUrl} alt={r.gif.title ?? "GIF"} loading="lazy" referrerPolicy="no-referrer" />
-              </button>
-            ))}
-          </div>
-          <p className="muted small" style={{ margin: "6px 0 0" }}>
-            Powered by GIPHY
-          </p>
-        </>
-      )}
+      <input
+        className="input"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search GIPHY (trending when empty)"
+        autoFocus
+      />
+      {error && <p className="error-text small">{error}</p>}
+      <div className="gif-grid">
+        {results === null && !error && <p className="muted small">Loading…</p>}
+        {results?.length === 0 && <p className="muted small">No GIFs found.</p>}
+        {results?.map((r) => (
+          <button key={r.gif.url} className="gif-cell" onClick={() => onPick(r)} title={r.gif.title ?? "GIF"}>
+            <img src={r.previewUrl} alt={r.gif.title ?? "GIF"} loading="lazy" referrerPolicy="no-referrer" />
+          </button>
+        ))}
+      </div>
+      <p className="muted small" style={{ margin: "6px 0 0" }}>
+        Powered by GIPHY
+      </p>
     </div>
   );
 }

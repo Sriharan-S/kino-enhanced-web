@@ -10,8 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"test/**/*.ts\" \"scripts/*.mjs\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"test/**/*.ts\" \"scripts/*.mjs\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"test/**/*.ts\" \"worker/**/*.ts\" \"scripts/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"test/**/*.ts\" \"worker/**/*.ts\" \"scripts/*.mjs\"",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "deploy": "npm run build && node --use-system-ca ./node_modules/wrangler/bin/wrangler.js deploy"

@@ -6,6 +6,9 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **GIF search without your own key:** search uses Kino's GIPHY key, kept as a secret on the app's server
+  (`/api/gifs`); the browser never sees it. The "API key" setting is gone, and a key saved before is forgotten. Without
+  the secret (the dev server, a fork) the picker says GIF search isn't available; pasted GIF links still work.
 - **Fixed: a connection that dropped in the second after joining** left the screen looking joined but offline, with no
   reconnect; it now reconnects (or, if the theatre ended it, the join says why).
 - **Sync numbers off by default:** the drift and speed under the video show only after you turn on "Show sync

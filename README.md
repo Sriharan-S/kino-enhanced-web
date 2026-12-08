@@ -81,6 +81,13 @@ Setting it up (once, in the Cloudflare dashboard):
    Its address, `app.kino.sriharan.me`, is a custom domain declared in `wrangler.jsonc` (`routes`): a deploy
    attaches it, and Cloudflare makes the DNS record and the certificate. Don't add a DNS record for it by hand.
 4. Save, then **Retry build** (or push to `main`) and check `/version.json`.
+5. GIF search: **kino-web**, **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name `GIPHY_API_KEY`,
+   value Kino's GIPHY key. It is used only by the Worker's `/api/gifs` (the browser never sees it) and is kept across
+   deploys. Without it, GIF search says it isn't available. For CI's browser test, add the same key as the repository
+   secret `GIPHY_API_KEY` (Settings, Secrets and variables, Actions).
+
+Static files are served without running any code; only `/api/*` runs the Worker script (`worker/`, `run_worker_first`
+in `wrangler.jsonc`), which counts toward Workers' free daily requests.
 
 ## Layout
 
@@ -89,6 +96,7 @@ Setting it up (once, in the Cloudflare dashboard):
 | `src/core/` | No UI: protocol types, sync engine, theatre network, identity, session, matching |
 | `src/player/` | The `<video>` adapter and which file plays for the current item |
 | `src/ui/` | React components: lobby, screen view |
+| `worker/` | The Worker script for `/api/*`: GIF search with the `GIPHY_API_KEY` secret |
 | `test/` | Vitest tests and the simulated player |
 
 ## Privacy

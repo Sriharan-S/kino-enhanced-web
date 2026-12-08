@@ -80,18 +80,24 @@ export function parseGiphy(response: GiphyResponse | null | undefined): GifResul
   return out;
 }
 
-/** GIPHY search, called from the browser: GIF traffic never touches the theatre (§18, §20). Needs the user's own key. */
-export async function searchGiphy(apiKey: string, query: string, signal?: AbortSignal): Promise<GifResult[]> {
-  const q = new URLSearchParams({ api_key: apiKey, limit: "24", rating: "pg-13" });
-  const kind = query.trim() ? "search" : "trending";
-  if (kind === "search") {
-    q.set("q", query.trim());
-    q.set("lang", "en");
-  }
-  const res = await fetch(`https://api.giphy.com/v1/gifs/${kind}?${q}`, { signal });
-  if (res.status === 401 || res.status === 403) throw new Error("GIPHY didn't accept that API key.");
-  if (!res.ok) throw new Error(`GIPHY search failed (${res.status}).`);
-  return parseGiphy((await res.json()) as GiphyResponse);
+/** Thrown when this server has no GIF search (no GIPHY key set, or the dev server, which has no Worker). */
+export const GIF_SEARCH_UNAVAILABLE = "GIF search isn't available here. Pasting a GIPHY or Tenor GIF link still works.";
+
+/**
+ * GIPHY search through Kino's own Worker (`/api/gifs`, same origin), which adds Kino's GIPHY key: the key never reaches
+ * the browser, and GIF traffic never touches the theatre (§18, §20). Trending when the query is empty.
+ */
+export async function searchGifs(query: string, signal?: AbortSignal, fetchFn: typeof fetch = fetch): Promise<GifResult[]> {
+  const res = await fetchFn(`/api/gifs?${new URLSearchParams({ q: query.trim().slice(0, 50) })}`, { signal });
+  const json = /json/.test(res.headers.get("content-type") ?? "")
+    ? ((await res.json().catch(() => null)) as { results?: unknown; error?: string } | null)
+    : null;
+  if (res.status === 503 || !json) throw new Error(GIF_SEARCH_UNAVAILABLE);
+  if (!res.ok || !Array.isArray(json.results)) throw new Error(`GIF search failed (${res.status}).`);
+  // Show only what a GIPHY answer could hold: GIFs from the allowed hosts.
+  return (json.results as GifResult[]).filter(
+    (r) => typeof r?.previewUrl === "string" && isGifLink(r.previewUrl) && typeof r.gif?.url === "string" && isGifLink(r.gif.url),
+  );
 }
 
 /** A GIF link pasted into chat, sent as a GIF (no key needed). */
