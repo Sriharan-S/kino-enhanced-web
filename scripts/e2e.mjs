@@ -507,6 +507,7 @@ try {
 
   // GIF search (C-18.4) goes through the app's own Worker (/api/gifs), which holds Kino's GIPHY key. With the key
   // (KINO_GIF_SEARCH=1: CI with the GIPHY_API_KEY secret) results come back; without it the picker says so.
+  await host.getByRole("tab", { name: /^Chat/ }).click();
   await host.getByRole("button", { name: "GIF", exact: true }).click();
   check((await host.getByPlaceholder("GIPHY API key").count()) === 0, "there is no GIPHY key setting");
   if (process.env.KINO_GIF_SEARCH === "1") {
