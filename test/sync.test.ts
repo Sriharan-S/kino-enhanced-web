@@ -1,7 +1,15 @@
 // Ported from the Windows client's SyncTests.cs and StatusReporterTests.cs: same scenarios, same bounds.
 import { describe, expect, it } from "vitest";
 import { type Anchor, expectedAt, parseServerMessage } from "../src/core/protocol";
-import { ClockSync, DEFAULT_SETTINGS as S, RateController, rttJumped, StatusReporter, type SyncZone } from "../src/core/sync";
+import {
+  ClockSync,
+  DEFAULT_SETTINGS as S,
+  RateController,
+  rttJumped,
+  StatusReporter,
+  type SyncZone,
+  YOUTUBE_SETTINGS as YT,
+} from "../src/core/sync";
 import { SimHarness } from "./sim";
 
 describe("RateController", () => {
@@ -141,6 +149,41 @@ describe("SyncEngine", () => {
     expect(h.player.seeks).toBe(1);
     within(h.trueDrift, -S.enterCorrection, S.enterCorrection);
     within(h.engine.seekLatency, 0.35, 0.45);
+  });
+
+  it("YouTube: a drift between 0.5 and 1.5 s that speed can't close gets one seek after 6 s", () => {
+    const h = new SimHarness(YT);
+    h.player.pos = 19.1; // 0.9 s behind: under the hard seek, over the correction threshold
+    h.player.paused = false;
+    h.player.seekLatencyS = 0.5;
+    h.engine.applyAnchor(playing(20, h.theatreMs));
+    h.run(5);
+    expect(h.player.seeks).toBe(0); // not yet
+    h.run(10);
+    expect(h.player.seeks).toBe(1);
+    expect(h.player.speedHistory.every((sp) => sp === 1)).toBe(true);
+    h.run(20);
+    expect(h.player.seeks).toBe(1); // once, not a loop
+    within(h.trueDrift, -YT.enterCorrection, YT.enterCorrection);
+  });
+
+  it("YouTube: a drift under 0.5 s is left alone", () => {
+    const h = new SimHarness(YT);
+    h.player.pos = 19.6;
+    h.player.paused = false;
+    h.engine.applyAnchor(playing(20, h.theatreMs));
+    h.run(30);
+    expect(h.player.seeks).toBe(0);
+  });
+
+  it("without stuckSeekMs (files), a drift under the hard seek is eased with speed, never seeked", () => {
+    expect(S.stuckSeekMs).toBe(0);
+    const h = new SimHarness();
+    h.player.pos = 19.1;
+    h.player.paused = false;
+    h.engine.applyAnchor(playing(20, h.theatreMs));
+    h.run(30);
+    expect(h.player.seeks).toBe(0);
   });
 
   it("pauses exactly at a paused anchor", () => {

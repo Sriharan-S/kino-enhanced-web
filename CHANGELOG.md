@@ -6,6 +6,9 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **YouTube stays closer in sync:** YouTube can't change speed, so a drift between 0.5 and 1.5 s used to stay ("Catching
+  up") until it grew past 1.5 s. Now a drift that stays over 0.5 s for 6 s gets one seek (as in Kino for Windows and
+  Android).
 - **Fixed: turning on YouTube's controls (to change the quality)** said "This YouTube link isn't valid" and covered the
   video, so nothing could be clicked. Kino asked the new player to seek and play before YouTube had taken the video
   (YouTube answers that with an error, then plays anyway). Seeks and play now wait until the video is cued, the sync

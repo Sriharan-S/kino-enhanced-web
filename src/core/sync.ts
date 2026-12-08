@@ -23,6 +23,11 @@ export interface SyncSettings {
   slewPerSecond: number;
   gain: number;
   minRateStep: number;
+  /**
+   * When speed can't change (maxDeviation 0: YouTube), a drift of at least enterCorrection held this long is closed with
+   * one seek (subject to minHardSeekIntervalMs). 0 = off: rate correction closes it.
+   */
+  stuckSeekMs: number;
 }
 
 export const DEFAULT_SETTINGS: SyncSettings = Object.freeze({
@@ -43,9 +48,10 @@ export const DEFAULT_SETTINGS: SyncSettings = Object.freeze({
   slewPerSecond: 0.005,
   gain: 0.1,
   minRateStep: 0.0005,
+  stuckSeekMs: 0,
 });
 
-/** YouTube (§14.13): coarse rates only, so no rate correction; seek past 1.5 s. */
+/** YouTube (§14.13): coarse rates only, so no rate correction; seek past 1.5 s, or past 0.5 s held for 6 s. */
 export const YOUTUBE_SETTINGS: SyncSettings = Object.freeze({
   ...DEFAULT_SETTINGS,
   enterCorrection: 0.5,
@@ -54,6 +60,7 @@ export const YOUTUBE_SETTINGS: SyncSettings = Object.freeze({
   maxDeviation: 0,
   pausedSeekTolerance: 0.25,
   initialSeekLatency: 0.5,
+  stuckSeekMs: 6000,
 });
 
 const OFFSET_REPLACE_THRESHOLD_MS = 100;
@@ -221,6 +228,8 @@ export class SyncEngine {
   private calibrateAfterSeek = false;
   private checkJump = false;
   private seekLatencies: number[] = [];
+  /** Since when (local ms) the median drift has been at least enterCorrection, for stuckSeekMs; null when it isn't. */
+  private offSince: number | null = null;
 
   /** Off until the session's clock is synced: anchors are stored but not acted on. */
   enabled = true;
@@ -258,6 +267,7 @@ export class SyncEngine {
     this.s = value;
     this.rateCtl = new RateController(value);
     this.drifts = [];
+    this.offSince = null;
   }
 
   /** Applies a new anchor and acts on it at once (a tick is longer than the theatre's minimum start lead). */
@@ -391,6 +401,13 @@ export class SyncEngine {
       return this.result("seeking", drift, 1);
     }
 
+    // Speed can't close it (YouTube): a drift that stays over the correction threshold gets one seek after stuckSeekMs.
+    if (this.s.stuckSeekMs > 0 && Math.abs(drift) >= this.s.enterCorrection) {
+      this.offSince ??= local;
+      if (local - this.offSince >= this.s.stuckSeekMs && local - this.lastHardSeek > this.s.minHardSeekIntervalMs)
+        return this.hardSeekTo(expected, drift, local);
+    } else this.offSince = null;
+
     const rate = this.rateCtl.update(drift, dt);
     if (Math.abs(rate - this.appliedSpeed) >= this.s.minRateStep || (rate === 1 && this.appliedSpeed !== 1)) {
       p.setSpeed(rate);
@@ -411,6 +428,7 @@ export class SyncEngine {
   private disrupt(local: number) {
     this.lastDisruption = local;
     this.drifts = [];
+    this.offSince = null;
   }
 
   private resetRate() {
