@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyLobbyQuery,
   type LobbyQuery,
@@ -12,13 +12,12 @@ import {
   type TheatreProbe,
 } from "../core/net";
 import type { CreateScreenRequest, LobbyScreen, ResolveResponse } from "../core/protocol";
+import { LobbyRefresher } from "../core/lobbyRefresh";
 import { Dialog } from "./common";
 import { Icon } from "./Icon";
 import { nextTheme, savedTheme, setTheme, THEME_NAMES, type ThemeChoice } from "./theme";
 import { droppedFiles } from "./ScreenView";
 import { pickMediaFile, PlayLinkDialog } from "./SoloView";
-
-const REFRESH_MS = 15_000;
 
 interface Props {
   network: TheatreNetwork | null;
@@ -50,19 +49,35 @@ export function Lobby(props: Props) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
 
-  const refresh = useCallback(async () => {
-    if (!network) return;
-    setLobbies(await network.lobbyAll());
-    setLoading(false);
-  }, [network]);
-
+  // Mount and Refresh: ping and lobby; every 15 s while visible: lobby only; before creating: ping again if the last
+  // one is over a minute old (C-4.10, core/lobbyRefresh.ts).
+  const refresher = useRef<LobbyRefresher | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => {
     if (!network) return;
-    void network.probeAll().then(setProbes);
-    void refresh();
-    const timer = setInterval(() => document.visibilityState === "visible" && void refresh(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [network, refresh]);
+    const r = new LobbyRefresher(network, {
+      probes: setProbes,
+      lobbies: (l) => {
+        setLobbies(l);
+        setLoading(false);
+      },
+    });
+    refresher.current = r;
+    const stop = r.start();
+    return () => {
+      stop();
+      if (refresher.current === r) refresher.current = null;
+    };
+  }, [network]);
+  const refresh = useCallback(() => void refresher.current?.lobby(), []);
+  const freshProbes = useCallback(() => refresher.current?.fresh() ?? Promise.resolve([]), []);
+  const staleProbes = useCallback(() => refresher.current?.stale ?? false, []);
+  const refreshAll = () => {
+    const r = refresher.current;
+    if (!r || r.busy) return;
+    setRefreshing(true);
+    void r.refresh().finally(() => setRefreshing(false));
+  };
 
   const pings = useMemo(() => Object.fromEntries(probes.filter((p) => p.rttMs !== null).map((p) => [p.theatre.id, p.rttMs!])), [probes]);
   const entries = useMemo(() => applyLobbyQuery(mergeLobbies(lobbies, pings), query), [lobbies, pings, query]);
@@ -217,15 +232,7 @@ export function Lobby(props: Props) {
       <div className="screens-head">
         <h2>Screens</h2>
         <span className="spacer" />
-        <button
-          className="btn icon"
-          onClick={() => {
-            void refresh();
-            if (network) void network.probeAll().then(setProbes);
-          }}
-          title="Refresh"
-          aria-label="Refresh"
-        >
+        <button className="btn icon" onClick={refreshAll} disabled={refreshing} title="Refresh" aria-label="Refresh">
           <Icon name="refresh" />
         </button>
       </div>
@@ -369,6 +376,8 @@ export function Lobby(props: Props) {
         <CreateDialog
           network={network}
           probes={probes}
+          fresh={freshProbes}
+          stale={staleProbes}
           onCancel={() => setCreating(false)}
           onCreate={(api, req) => {
             setCreating(false);
@@ -383,11 +392,16 @@ export function Lobby(props: Props) {
 function CreateDialog({
   network,
   probes,
+  fresh,
+  stale,
   onCreate,
   onCancel,
 }: {
   network: TheatreNetwork;
   probes: TheatreProbe[];
+  /** The probes to create with: taken again first if the last ones are over a minute old (C-4.10). */
+  fresh: () => Promise<TheatreProbe[]>;
+  stale: () => boolean;
   onCreate: (api: TheatreApi, req: CreateScreenRequest) => void;
   onCancel: () => void;
 }) {
@@ -397,13 +411,19 @@ function CreateDialog({
   const [hidden, setHidden] = useState(false);
   const [maxViewers, setMaxViewers] = useState(10);
   const [theatreId, setTheatreId] = useState("");
+  const [checking, setChecking] = useState(false);
+  // Opening the dialog pings again when the last ping is over a minute old, so "Automatic" picks from fresh numbers.
+  useEffect(() => {
+    if (stale()) void fresh();
+  }, [fresh, stale]);
   const fastest = Net.fastest(probes);
   const probed = probes.length === network.theatres.length;
   const noneUsable = probed && !fastest;
   const chosen = theatreId ? probes.find((x) => x.theatre.id === theatreId) : undefined;
   // "Automatic" waits for the probes: before them it would fall back to the first theatre, which may be down.
   const choosing = !theatreId && !fastest && !probed;
-  const ok = name.trim().length > 0 && (!priv || password.length > 0) && !noneUsable && !choosing && !(chosen && probeProblem(chosen));
+  const ok =
+    !checking && name.trim().length > 0 && (!priv || password.length > 0) && !noneUsable && !choosing && !(chosen && probeProblem(chosen));
 
   return (
     <Dialog title="Create a screen" onClose={onCancel}>
@@ -411,13 +431,20 @@ function CreateDialog({
         onSubmit={(e) => {
           e.preventDefault();
           if (!ok) return;
-          const api = network.api(theatreId || fastest?.theatre.id || network.theatres[0]!.id);
-          if (!api) return;
-          onCreate(api, {
-            name: name.trim(),
-            visibility: priv ? "private" : "public",
-            ...(priv ? { password, hidden } : {}),
-            maxViewers,
+          // Over a minute since the last ping (the dialog was left open): ping again, then create on the fastest.
+          setChecking(true);
+          void fresh().then((now) => {
+            setChecking(false);
+            const pick = theatreId ? now.find((x) => x.theatre.id === theatreId) : Net.fastest(now);
+            if (!pick || probeProblem(pick)) return; // it went bad meanwhile: the list now says why
+            const api = network.api(pick.theatre.id);
+            if (!api) return;
+            onCreate(api, {
+              name: name.trim(),
+              visibility: priv ? "private" : "public",
+              ...(priv ? { password, hidden } : {}),
+              maxViewers,
+            });
           });
         }}
       >
@@ -476,7 +503,7 @@ function CreateDialog({
             Cancel
           </button>
           <button className="btn primary" disabled={!ok}>
-            {choosing ? "Checking theatres…" : "Create"}
+            {choosing || checking ? "Checking theatres…" : "Create"}
           </button>
         </div>
       </form>

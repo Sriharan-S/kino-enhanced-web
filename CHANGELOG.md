@@ -6,6 +6,9 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Fresher theatre choice when creating a screen:** if the theatres were last checked over a minute ago, Kino checks
+  them again before creating, so **Automatic** picks the one that is fastest now. The lobby's refresh button (which
+  checks the theatres and reloads the screens) is greyed out while it runs, so a second press doesn't ask twice.
 - **Change your name while watching:** in Viewers, your own row has **Change name…**. Everyone sees the new name at
   once, and chat says "*old name* is now called *new name*". Messages you sent before keep the name they were sent
   with. You can change it up to 5 times a minute. (Needs an up-to-date theatre; on older ones the new name applies
