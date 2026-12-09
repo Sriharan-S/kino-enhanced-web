@@ -1,6 +1,8 @@
 // What a file holds, and whether this browser can play it (spec §15, roadmap C-15.2, C-15.3). A small reader for the
 // container header: MP4/MOV (the sample entries in `moov`) and Matroska/WebM (the CodecIDs in `Tracks`); AVI, MPEG-TS,
 // WMV and FLV are recognised by their first bytes. It reads slices of the File, never the whole of it.
+import { type MkvHeader, readMkvHeader } from "./mkv";
+import { planRemux, type RemuxPlan } from "./remux";
 
 export type Container = "mp4" | "mov" | "webm" | "mkv" | "avi" | "ts" | "wmv" | "flv" | "unknown";
 
@@ -300,15 +302,20 @@ export interface Browser {
   supports(type: string): boolean;
   /** Chromium plays Matroska through <video> although it doesn't say so for "video/x-matroska". */
   chromium: boolean;
+  /** Media Source Extensions (MediaSource, or Safari's ManagedMediaSource): Kino can rewrap MKV files (C-15.4). */
+  mse: boolean;
 }
 
 export function thisBrowser(): Browser {
   const probe = document.createElement("video");
-  const ms = (globalThis as { MediaSource?: { isTypeSupported(t: string): boolean } }).MediaSource;
+  type Ms = { isTypeSupported(t: string): boolean };
+  const g = globalThis as { MediaSource?: Ms; ManagedMediaSource?: Ms };
+  const ms = g.ManagedMediaSource ?? g.MediaSource;
   const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands ?? [];
   return {
     supports: (t) => (ms?.isTypeSupported(t) ?? false) || probe.canPlayType(t) !== "",
     chromium: brands.some((b) => /Chromium/.test(b.brand)) || /\bChrome\//.test(navigator.userAgent),
+    mse: !!ms,
   };
 }
 
@@ -357,9 +364,49 @@ export function playProblem(info: MediaInfo, browser: Browser): string | null {
 
 /** The whole check for a local file: read it, then ask the browser. Null when it should play or can't be read. */
 export async function fileProblemOf(file: File, browser: Browser = thisBrowser()): Promise<string | null> {
+  return (await inspectFile(file, browser)).problem;
+}
+
+export interface FileInspection {
+  /** Why it can't fully play here (C-15.2), or null. */
+  problem: string | null;
+  /** A Matroska file's header (its tracks, embedded subtitles among them), or null. */
+  header: MkvHeader | null;
+  /** How Kino rewraps it for this browser (C-15.4), or null when the browser opens the file itself. */
+  plan: RemuxPlan | null;
+}
+
+/**
+ * A local file, read: what can't play, and for Matroska its header and whether Kino rewraps it as MP4. `force`
+ * rewraps any Matroska file it can (for tests).
+ */
+export async function inspectFile(file: File, browser: Browser = thisBrowser(), force = false): Promise<FileInspection> {
   try {
-    return playProblem(await probeMedia(readerFor(file), file.size), browser);
+    const read = readerFor(file);
+    const info = await probeMedia(read, file.size);
+    let header: MkvHeader | null = null;
+    let plan: RemuxPlan | null = null;
+    if (info.container === "mkv" || info.container === "webm") {
+      try {
+        header = await readMkvHeader(read, file.size);
+        plan = planRemux(header, browser, { force });
+      } catch {
+        // a broken header: the browser has its go
+      }
+    }
+    return { problem: plan ? remuxProblem(plan) : playProblem(info, browser), header, plan };
   } catch {
-    return null;
+    return { problem: null, header: null, plan: null };
   }
+}
+
+/** A rewrapped file plays, but without sound when none of its audio tracks can play here. */
+export function remuxProblem(plan: RemuxPlan): string | null {
+  const a = plan.unplayableAudio[0];
+  if (plan.audio || !a) return null;
+  const name = MKV_CODECS.find(([re]) => re.test(a.codecId))?.[1] ?? a.codecId;
+  return (
+    `This file's audio is ${name}, which this browser can't decode, so it plays without sound. ` +
+    `Use a copy with AAC or Opus audio, or Kino for Windows.`
+  );
 }

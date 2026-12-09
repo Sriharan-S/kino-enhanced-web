@@ -1330,6 +1330,180 @@ try {
   await solo.waitForFunction(() => document.querySelector("video")?.readyState >= 1, null, { timeout: 15_000 });
   check(true, "and it is loaded as this viewer's copy");
   await solo.getByRole("button", { name: "Leave", exact: true }).click();
+
+  // MKV rewrapped as MP4 (C-15.4) and its own subtitle track (C-17.4). The browser opens MKV itself, so the test turns
+  // on the rewrap Firefox and Safari get (kino.remux); the file is H.264 + Opus from WebCodecs with a text track,
+  // written by the test's Matroska writer.
+  const mkvPage = await open("Mkv");
+  await mkvPage.goto(`${app}/${q}`);
+  const encoded = await mkvPage.evaluate(async () => {
+    const W = 320,
+      H = 180,
+      FPS = 25,
+      SECONDS = 10;
+    const config = { codec: "avc1.42001f", width: W, height: H, bitrate: 300_000, framerate: FPS, avc: { format: "avc" } };
+    const vs = await VideoEncoder.isConfigSupported(config).catch(() => ({ supported: false }));
+    if (!vs.supported) return null;
+    const b64 = (buf) => {
+      const u = new Uint8Array(buf);
+      let s = "";
+      for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+      return btoa(s);
+    };
+    const video = [];
+    let avcC = null;
+    const enc = new VideoEncoder({
+      output: (c, m) => {
+        if (m?.decoderConfig?.description && !avcC) avcC = b64(m.decoderConfig.description);
+        const d = new Uint8Array(c.byteLength);
+        c.copyTo(d);
+        video.push({ t: c.timestamp, key: c.type === "key", d: b64(d) });
+      },
+      error: (e) => console.error(e),
+    });
+    enc.configure(config);
+    const canvas = new OffscreenCanvas(W, H);
+    const g = canvas.getContext("2d");
+    for (let i = 0; i < FPS * SECONDS; i++) {
+      g.fillStyle = `hsl(${(i * 7) % 360} 60% 35%)`;
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#fff";
+      g.font = "bold 40px monospace";
+      g.fillText((i / FPS).toFixed(2), 60, 100);
+      const fr = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+      enc.encode(fr, { keyFrame: i % FPS === 0 });
+      fr.close();
+      if (enc.encodeQueueSize > 30) await new Promise((r) => setTimeout(r, 0));
+    }
+    await enc.flush();
+    const audio = [];
+    const aenc = new AudioEncoder({
+      output: (c) => {
+        const d = new Uint8Array(c.byteLength);
+        c.copyTo(d);
+        audio.push({ t: c.timestamp, d: b64(d) });
+      },
+      error: (e) => console.error(e),
+    });
+    aenc.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 64_000 });
+    const chunk = 4800; // 100 ms
+    for (let at = 0; at < 48000 * SECONDS; at += chunk) {
+      const pcm = new Float32Array(chunk * 2);
+      for (let i = 0; i < chunk; i++) pcm[i] = pcm[chunk + i] = 0.2 * Math.sin((2 * Math.PI * 440 * (at + i)) / 48000);
+      const data = new AudioData({
+        format: "f32-planar",
+        sampleRate: 48000,
+        numberOfFrames: chunk,
+        numberOfChannels: 2,
+        timestamp: (at / 48000) * 1e6,
+        data: pcm,
+      });
+      aenc.encode(data);
+      data.close();
+    }
+    await aenc.flush();
+    return { avcC, video, audio };
+  });
+  if (!encoded) console.log("     (skipped the MKV rewrap: this browser can't encode H.264)");
+  else {
+    const { writeMkv } = await import("./mkv-writer.mjs");
+    const fromB64 = (s) => new Uint8Array(Buffer.from(s, "base64"));
+    const opusHead = new Uint8Array([...Buffer.from("OpusHead"), 1, 2, 0x38, 0x01, 0x80, 0xbb, 0, 0, 0, 0, 0]);
+    const clusters = [];
+    for (let sec = 0; sec < 10; sec++) {
+      const inSec = (t) => t >= sec * 1e6 && t < (sec + 1) * 1e6;
+      const blocks = [];
+      for (const v of encoded.video.filter((x) => inSec(x.t)))
+        blocks.push({ track: 1, rel: Math.round(v.t / 1000) - sec * 1000, key: v.key, data: fromB64(v.d) });
+      for (const a of encoded.audio.filter((x) => inSec(x.t)))
+        blocks.push({ track: 2, rel: Math.round(a.t / 1000) - sec * 1000, key: true, data: fromB64(a.d) });
+      if (sec === 1) blocks.push({ track: 3, rel: 0, group: { duration: 3000 }, data: new TextEncoder().encode("Embedded line one") });
+      if (sec === 5) blocks.push({ track: 3, rel: 0, group: { duration: 4000 }, data: new TextEncoder().encode("Embedded line two") });
+      clusters.push({ time: sec * 1000, blocks });
+    }
+    const mkv = writeMkv({
+      duration: 10_000,
+      cues: true,
+      tracks: [
+        {
+          number: 1,
+          type: 1,
+          codec: "V_MPEG4/ISO/AVC",
+          private: fromB64(encoded.avcC),
+          width: 320,
+          height: 180,
+          defaultDuration: 40_000_000,
+        },
+        { number: 2, type: 2, codec: "A_OPUS", private: opusHead, rate: 48000, channels: 2 },
+        { number: 3, type: 17, codec: "S_TEXT/UTF8", language: "eng" },
+      ],
+      clusters,
+    });
+    await mkvPage.evaluate(() => localStorage.setItem("kino.remux", "always"));
+    const [mc2] = await Promise.all([
+      mkvPage.waitForEvent("filechooser"),
+      mkvPage.locator(".alone-line").getByRole("button", { name: "Open a file" }).click(),
+    ]);
+    await mc2.setFiles({ name: "Remux Clip.mkv", mimeType: "video/x-matroska", buffer: Buffer.from(mkv) });
+    const remuxPlays = await mkvPage
+      .waitForFunction(
+        () => {
+          const v = document.querySelector("video");
+          return v?.dataset.remux === "mp4" && v.currentTime > 1.5 && !v.paused ? v.currentTime : false;
+        },
+        null,
+        { timeout: 20_000 },
+      )
+      .then(
+        (h) => h.jsonValue(),
+        () => null,
+      );
+    const info = await mkvPage.evaluate(() => {
+      const v = document.querySelector("video");
+      return { remux: v.dataset.remux ?? null, t: v.currentTime, d: v.duration, w: v.videoWidth, err: v.error?.code ?? null };
+    });
+    check(!!remuxPlays && info.w === 320, `an MKV is rewrapped as MP4 and plays (${JSON.stringify(info)})`);
+    check(Math.abs(info.d - 10) < 0.1, `with the length from its header (${info.d} s)`);
+    // The file's own text track is on (its default flag), read from the file, and shows.
+    const firstLine = await mkvPage
+      .locator(".subs-text", { hasText: "Embedded line one" })
+      .waitFor({ timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(firstLine, "the file's own subtitle track shows (In the file)");
+    // A seek outside what is buffered reads on from the nearest cue.
+    await mkvPage.evaluate(() => (document.querySelector("video").currentTime = 7));
+    const seeked = await mkvPage
+      .waitForFunction(
+        () => {
+          const v = document.querySelector("video");
+          return !v.seeking && v.currentTime >= 7.3 && !v.paused;
+        },
+        null,
+        { timeout: 15_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    const secondLine =
+      (await mkvPage
+        .locator(".subs-text")
+        .textContent()
+        .catch(() => null)) ?? "";
+    check(
+      seeked && /Embedded line two/.test(secondLine),
+      `a seek in the rewrapped file plays on from there, with its subtitles (${secondLine})`,
+    );
+    await mkvPage.getByRole("button", { name: /^Subtitles/ }).click();
+    const inFile = mkvPage.locator(".subs-pop").getByLabel("In the file: English");
+    check((await inFile.count()) === 1 && (await inFile.isChecked()), "the Subtitles panel lists it as In the file: English, chosen");
+    await mkvPage.locator(".subs-pop").getByLabel("Off").check();
+    await sleep(400);
+    check((await mkvPage.locator(".subs-text").count()) === 0, "and Off turns it off");
+  }
 } catch (e) {
   annotate(`stopped: ${e?.message ?? e}`);
   throw e;

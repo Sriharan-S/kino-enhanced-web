@@ -6,6 +6,14 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **MKV files in more browsers:** in browsers that can't open MKV files themselves (Firefox, Safari), Kino now
+  rewraps them as it plays, without converting the picture or sound, when the video is H.264, HEVC (where the
+  browser plays HEVC) or AV1 and the audio is AAC, Opus or MP3. Seeking works as usual. In Chrome and Edge, an MKV
+  whose first audio track can't play here (DTS, for example) now plays another of its audio tracks that can. Files
+  with only Dolby or DTS sound still play without sound, and Kino says so.
+- **Subtitles inside MKV files:** the Subtitles panel lists a file's own text subtitle tracks as "In the file:
+  *language*" (SRT, ASS/SSA and WebVTT tracks). The file is read for them in the background, with progress shown.
+  A track the file marks as forced or default is shown until you choose something else, as in Kino for Windows.
 - **More subtitle settings, as in Kino for Windows:** under Subtitles you can now pick the font, the colour (white,
   yellow, cyan, green or pink), the outline's width and colour, the background box's opacity, and the position (from
   the top of the picture to the bottom). The timing has − and + buttons for 0.1 s steps, and is greyed out until a

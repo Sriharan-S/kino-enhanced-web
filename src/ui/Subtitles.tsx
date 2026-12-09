@@ -1,6 +1,9 @@
 // Subtitles (spec §17, roadmap C-17): what to show per item (off, a shared file, your own file), sharing, a timing
 // offset per file and the look, all kept on this device; Kino draws the lines over the picture itself.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { isTextSubtitle, type MkvHeader, readTextTrack, trackLabel } from "../core/mkv";
+import { readerFor } from "../core/formats";
+import type { EmbeddedTrack, SubChoice } from "../core/subChoice";
 import { load, store } from "../core/net";
 import { Permissions, type SubMeta } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
@@ -22,7 +25,69 @@ import { useLightDismiss } from "./common";
 import { Icon } from "./Icon";
 
 /** What a viewer shows for one item (C-17.9). */
-export type SubChoice = { kind: "off" } | { kind: "shared"; id: string } | { kind: "own"; name: string; cues: Cue[] };
+export type { SubChoice };
+
+/** A Matroska file whose text subtitle tracks can be shown (C-17.4): the file, its header, and a key for the cache. */
+export interface EmbeddedSource {
+  key: string;
+  file: File;
+  header: MkvHeader;
+}
+
+/** The file's text subtitle tracks, as the panel lists them. */
+export const embeddedList = (source: EmbeddedSource | null): EmbeddedTrack[] =>
+  source
+    ? source.header.tracks
+        .filter(isTextSubtitle)
+        .map((t) => ({ number: t.number, label: trackLabel(t), isDefault: t.isDefault, forced: t.forced }))
+    : [];
+
+/** Tracks read so far, by file key and track: kept while the page is open (they are small). */
+const embeddedCache = new Map<string, Cue[]>();
+
+/**
+ * The file's text subtitle tracks, and the cues of `wanted` once read: the whole file is read for them, in the
+ * background, with progress (C-17.4).
+ */
+export function useEmbeddedSubs(source: EmbeddedSource | null, wanted: number | null) {
+  const tracks = useMemo(() => embeddedList(source), [source]);
+  const cacheKey = source && wanted !== null ? `${source.key}#${wanted}` : null;
+  const [state, setState] = useState<{ key: string; progress: number; error: string | null } | null>(null);
+  const [, setDone] = useState(0);
+  useEffect(() => {
+    if (!source || wanted === null || !cacheKey || embeddedCache.has(cacheKey)) return;
+    const ctl = new AbortController();
+    let last = 0;
+    setState({ key: cacheKey, progress: 0, error: null });
+    void readTextTrack(
+      readerFor(source.file),
+      source.header,
+      wanted,
+      (p) => {
+        if (p - last < 0.02 && p < 1) return; // a re-render every 2% is plenty
+        last = p;
+        setState({ key: cacheKey, progress: p, error: null });
+      },
+      ctl.signal,
+    ).then(
+      (cues) => {
+        embeddedCache.set(cacheKey, cues);
+        setState(null);
+        setDone((n) => n + 1);
+      },
+      (e: Error) => !ctl.signal.aborted && setState({ key: cacheKey, progress: 0, error: e.message }),
+    );
+    return () => ctl.abort();
+  }, [source, wanted, cacheKey]);
+  const cues = cacheKey ? (embeddedCache.get(cacheKey) ?? null) : null;
+  const mine = state && state.key === cacheKey ? state : null;
+  const status = mine?.error
+    ? `Couldn't read the subtitles from the file: ${mine.error}`
+    : mine && !cues
+      ? `Reading the subtitles from the file… ${Math.round(mine.progress * 100)}%`
+      : null;
+  return { tracks, cues, status };
+}
 
 export type { SubStyle };
 
@@ -106,6 +171,8 @@ export function SubtitlesPanel({
   choice,
   onChoose,
   nearby,
+  embedded = [],
+  embeddedStatus = null,
   look,
   onLook,
   offset,
@@ -118,6 +185,9 @@ export function SubtitlesPanel({
   onChoose: (c: SubChoice) => void;
   /** A subtitle file named after the video, offered with it (C-17.2). */
   nearby: File | null;
+  /** Text subtitle tracks in the file (C-17.4), and how reading the chosen one goes. */
+  embedded?: EmbeddedTrack[];
+  embeddedStatus?: string | null;
   look: SubStyle;
   onLook: (l: SubStyle) => void;
   offset: number;
@@ -167,6 +237,17 @@ export function SubtitlesPanel({
           <input type="radio" name="sub" checked={choice.kind === "off"} onChange={() => onChoose({ kind: "off" })} />
           Off
         </label>
+        {embedded.map((t) => (
+          <label key={`e${t.number}`} className="check small">
+            <input
+              type="radio"
+              name="sub"
+              checked={choice.kind === "embedded" && choice.track === t.number}
+              onChange={() => onChoose({ kind: "embedded", track: t.number, label: t.label })}
+            />
+            In the file: {t.label}
+          </label>
+        ))}
         {shared.map((m) => (
           <label key={m.id} className="check small">
             <input
@@ -236,6 +317,11 @@ export function SubtitlesPanel({
         )}
       </div>
       {status && <p className="small muted">{status}</p>}
+      {embeddedStatus && (
+        <p className="small muted" role="status">
+          {embeddedStatus}
+        </p>
+      )}
       <p className="small muted" style={{ marginBottom: 4 }}>
         Only on this device
       </p>

@@ -30,7 +30,18 @@ import { MAX_FLOATING_REACTIONS, REACTION_MS } from "../core/chat";
 import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
 import { StatusReporter } from "../core/sync";
 import { decodeSubtitles, parseSubtitles, type Cue, type SubFormat } from "../core/subs";
-import { loadSubOffset, loadSubStyle, saveSubOffset, saveSubStyle, type SubChoice, SubtitleLayer, SubtitlesPanel } from "./Subtitles";
+import {
+  embeddedList,
+  loadSubOffset,
+  loadSubStyle,
+  saveSubOffset,
+  saveSubStyle,
+  type SubChoice,
+  SubtitleLayer,
+  SubtitlesPanel,
+  useEmbeddedSubs,
+} from "./Subtitles";
+import { effectiveSubChoice, subOffsetName, withChoice } from "../core/subChoice";
 import {
   ASPECTS,
   clampView,
@@ -235,19 +246,29 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
   const canSkip = s.can(Permissions.PlaybackSkip);
   const item = s.currentItem;
   const connected = s.viewers.filter((v) => v.connected !== false).length;
-  const rawChoice: SubChoice = (item && subChoices[item.id]) || { kind: "off" };
-  // A shared file that was unshared falls back to Off (C-17.7).
-  const subChoice: SubChoice = rawChoice.kind === "shared" && !s.subs.some((x) => x.id === rawChoice.id) ? { kind: "off" } : rawChoice;
-  const subName =
+  // The choice for this item (C-17.9): a shared file that was unshared falls back to Off (C-17.7); with no choice yet,
+  // the file's forced or default text track shows, as on Windows (C-17.4).
+  const embeddedSource = item && item.kind === "local" ? controller.embeddedFor(item) : null;
+  const preChoice = item ? subChoices[item.id] : undefined;
+  const firstPass = effectiveSubChoice(
+    preChoice,
+    s.subs.map((x) => x.id),
+    embeddedList(embeddedSource),
+  );
+  const embeddedSubs = useEmbeddedSubs(embeddedSource, firstPass.kind === "embedded" ? firstPass.track : null);
+  const subChoice: SubChoice = item ? firstPass : { kind: "off" };
+  const subName = subOffsetName(subChoice, (id) => s.subs.find((x) => x.id === id)?.name ?? null, item?.name ?? null);
+  const subCues =
     subChoice.kind === "own"
-      ? subChoice.name
+      ? subChoice.cues
       : subChoice.kind === "shared"
-        ? (s.subs.find((x) => x.id === subChoice.id)?.name ?? null)
-        : null;
-  const subCues = subChoice.kind === "own" ? subChoice.cues : subChoice.kind === "shared" ? (sharedCues[subChoice.id] ?? null) : null;
+        ? (sharedCues[subChoice.id] ?? null)
+        : subChoice.kind === "embedded"
+          ? embeddedSubs.cues
+          : null;
   void subOffsetTick; // re-read the offset after a change
   const subOffset = subName ? loadSubOffset(subName) : 0;
-  const chooseSub = (c: SubChoice) => item && setSubChoices((all) => ({ ...all, [item.id]: c }));
+  const chooseSub = (c: SubChoice) => item && setSubChoices((all) => withChoice(all, item.id, c));
   // Chat and playlist from the bottom bar: the side panel isn't in fullscreen, so leave it first.
   const showTab = (t: "viewers" | "playlist" | "chat") => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -746,6 +767,8 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
             choice={subChoice}
             onChoose={chooseSub}
             nearby={nearbySub}
+            embedded={embeddedSubs.tracks}
+            embeddedStatus={embeddedSubs.status}
             look={subLook}
             onLook={(l) => {
               setSubLook(l);

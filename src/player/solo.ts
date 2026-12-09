@@ -1,11 +1,12 @@
 // Watching alone (roadmap C-13.22): one file or link in the app's shared <video>, driven straight from the controls
 // (no screen, no sync). It lives while the file is open, also while the lobby is shown, so the place isn't lost.
 import { diag } from "../core/diag";
-import { fileProblemOf } from "../core/formats";
+import { type FileInspection, inspectFile, thisBrowser } from "../core/formats";
 import { SAVE_EVERY_MS, savePosition } from "../core/resume";
 import { type SoloSource, soloKey, soloResume, soloTitle } from "../core/solo";
-import type { SubChoice } from "../ui/Subtitles";
+import type { SubChoice } from "../core/subChoice";
 import { fileProblem, linkProblem, probeLink } from "./controller";
+import { forceRemux, type LocalFeed, openLocal } from "./remux";
 import type { PlaybackSwitch } from "./switch";
 
 export class SoloPlayer {
@@ -18,11 +19,14 @@ export class SoloPlayer {
   formatProblem: string | null = null;
   /** The resume position just applied, for the view's notice; taken once. */
   private resumed: number | null = null;
-  /** The subtitles shown (C-17.9): kept with the file, like Windows keys them by the file when alone. */
-  subChoice: SubChoice = { kind: "off" };
+  /** The subtitles chosen (C-17.9), kept with the file as Windows keys them by the file when alone; none yet: undefined. */
+  subChoice: SubChoice | undefined = undefined;
   /** Was it playing when the lobby was shown: it plays on when the player comes back. */
   private wasPlaying = false;
-  private objectUrl: string | null = null;
+  /** The file's blob URL, or a MediaSource rewrapping an MKV (C-15.4). */
+  private feed: LocalFeed | null = null;
+  /** The file's header and rewrap plan, once read (its embedded subtitle tracks, C-17.4). */
+  inspection: FileInspection | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private started = false;
   private disposed = false;
@@ -60,20 +64,30 @@ export class SoloPlayer {
     v.playbackRate = 1; // a screen's sync may have left it a little off
     v.addEventListener("loadedmetadata", this.onLoaded);
     v.addEventListener("error", this.onError);
-    if (this.source.kind === "file") {
-      this.objectUrl = URL.createObjectURL(this.source.file);
-      v.src = this.objectUrl;
-      void fileProblemOf(this.source.file).then((problem) => {
-        if (this.disposed || !problem) return;
-        diag.add("media", `format: ${problem}`);
-        this.formatProblem = problem;
-        this.onChange();
-      });
-    } else v.src = this.source.url;
     diag.add("media", `alone: open ${this.source.kind}`);
-    v.load();
-    p.html5.setPaused(false);
     this.timer = setInterval(this.save, SAVE_EVERY_MS);
+    if (this.source.kind === "url") {
+      v.src = this.source.url;
+      v.load();
+      p.html5.setPaused(false);
+      return;
+    }
+    // A file is read first (a few KB): an MKV this browser can't open is rewrapped as MP4 (C-15.4).
+    const file = this.source.file;
+    void inspectFile(file, thisBrowser(), forceRemux()).then((inspection) => {
+      if (this.disposed) return;
+      this.inspection = inspection;
+      if (inspection.plan) diag.add("media", `alone: rewrap as MP4 (${inspection.plan.why})`);
+      this.feed = openLocal(file, v, inspection);
+      v.src = this.feed.url;
+      v.load();
+      p.html5.setPaused(false);
+      if (inspection.problem) {
+        diag.add("media", `format: ${inspection.problem}`);
+        this.formatProblem = inspection.problem;
+      }
+      this.onChange();
+    });
   }
 
   /** The resume notice to show, once. */
@@ -119,7 +133,8 @@ export class SoloPlayer {
     v.pause();
     v.removeAttribute("src");
     v.load();
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.feed?.dispose();
+    this.feed = null;
   }
 
   /** Every 5 s while playing (C-13.21), the same rules as in a screen. */

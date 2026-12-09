@@ -61,6 +61,7 @@ const mkv = (docType: string, ...tracks: Uint8Array[]) =>
 const browser = (supported: string[], chromium = true): Browser => ({
   supports: (t) => supported.some((s) => t.includes(s)),
   chromium,
+  mse: false,
 });
 const chrome = browser(["avc1", "vp09", "vp9", "vp8", "av01", "mp4a", "opus", "flac", "audio/mpeg"]);
 

@@ -1,12 +1,13 @@
 // Watching alone (roadmap C-13.22): the player without a screen. The same stage, bars and pop-ups as in a screen
 // (ScreenView.tsx), with the local controls only: no chat, viewers, playlist, ready check, sync offset or sync details.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { diag } from "../core/diag";
 import { seekTimeAt, seekXAt } from "../core/media";
 import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
 import { resumedNotice, soloLink, soloShortcut } from "../core/solo";
 import { subFormatOf } from "../core/subs";
 import { clampView, resetView, saveView, saveVolume, savedVolume, viewFor, type ViewSettings } from "../core/view";
+import { fileKey } from "../player/controller";
 import type { SoloPlayer } from "../player/solo";
 import type { PlaybackSwitch } from "../player/switch";
 import { clockTime, Dialog, formatTime, useLightDismiss } from "./common";
@@ -14,7 +15,10 @@ import { Icon } from "./Icon";
 import { useVideoTaps } from "./videoTaps";
 import { bindSoloMediaSession } from "./mediaSession";
 import { droppedFiles, isDefaultView, PicturePanel, type PictureProps, usePictureBox, useWakeLock } from "./ScreenView";
+import { effectiveSubChoice, subOffsetName } from "../core/subChoice";
 import {
+  embeddedList,
+  useEmbeddedSubs,
   loadSubOffset,
   loadSubStyle,
   readSubtitleFile,
@@ -136,10 +140,18 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
   const resetPicture = useCallback(() => setPicture((p) => ({ view: resetView(viewKey, p.perFile), perFile: false })), [viewKey]);
   usePictureBox(boxRef, v, picture.view);
 
-  // Subtitles (C-17): your own files only; the choice stays with the open file.
-  const subChoice = solo.subChoice;
-  const subName = subChoice.kind === "own" ? subChoice.name : null;
-  const subCues = subChoice.kind === "own" ? subChoice.cues : null;
+  // Subtitles (C-17): your own files and the file's own text tracks (C-17.4); the choice stays with the open file.
+  const inspection = solo.inspection; // set once the file has been read
+  const embeddedSource = useMemo(() => {
+    const insp = inspection;
+    return solo.source.kind === "file" && insp?.header
+      ? { key: fileKey(solo.source.file), file: solo.source.file, header: insp.header }
+      : null;
+  }, [solo, inspection]);
+  const subChoice = effectiveSubChoice(solo.subChoice, [], embeddedList(embeddedSource));
+  const embeddedSubs = useEmbeddedSubs(embeddedSource, subChoice.kind === "embedded" ? subChoice.track : null);
+  const subName = subOffsetName(subChoice, () => null, solo.title);
+  const subCues = subChoice.kind === "own" ? subChoice.cues : subChoice.kind === "embedded" ? embeddedSubs.cues : null;
   void subOffsetTick; // re-read the offset after a change
   const subOffset = subName ? loadSubOffset(subName) : 0;
   const chooseSub = (c: SubChoice) => {
@@ -394,6 +406,8 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
             choice={subChoice}
             onChoose={chooseSub}
             nearby={solo.nearbySub}
+            embedded={embeddedSubs.tracks}
+            embeddedStatus={embeddedSubs.status}
             look={subLook}
             onLook={(l) => {
               setSubLook(l);

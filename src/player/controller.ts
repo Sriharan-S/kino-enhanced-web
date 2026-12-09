@@ -14,9 +14,11 @@ import {
 } from "../core/media";
 import { type Item, Permissions } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
-import { fileProblemOf } from "../core/formats";
+import { type FileInspection, inspectFile, thisBrowser } from "../core/formats";
+import type { MkvHeader } from "../core/mkv";
 import { matchesVideo, subFormatOf } from "../core/subs";
 import { DEFAULT_SETTINGS, YOUTUBE_SETTINGS } from "../core/sync";
+import { forceRemux, type LocalFeed, openLocal } from "./remux";
 import type { PlaybackSwitch } from "./switch";
 
 export const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
@@ -77,7 +79,10 @@ export class MediaController {
   private loadedSource: string | null = null;
   private loadingSource: string | null = null;
   private loadingItemId: string | null = null;
-  private objectUrl: string | null = null;
+  /** What the <video> plays now: a blob URL, or a MediaSource rewrapping an MKV (C-15.4). */
+  private feed: LocalFeed | null = null;
+  /** Each file's header and rewrap plan, by file key. */
+  private inspections = new Map<string, FileInspection>();
   private failed: { source: string; message: string } | null = null;
   /** The YouTube item this client has already reported as ended. */
   private endedSent: string | null = null;
@@ -158,7 +163,8 @@ export class MediaController {
     v.pause();
     v.removeAttribute("src");
     v.load();
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.feed?.dispose();
+    this.feed = null;
   }
 
   /** The file mapped to an item, and how it compares with the host's. */
@@ -235,10 +241,11 @@ export class MediaController {
       if (f?.file) {
         source = f.key;
         const file = f.file;
+        const inspection = this.inspections.get(f.key);
         src = () => {
-          if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
-          this.objectUrl = URL.createObjectURL(file);
-          return this.objectUrl;
+          this.feed?.dispose();
+          this.feed = openLocal(file, this.playback.video, inspection);
+          return this.feed.url;
         };
       }
     } else if (item.url) {
@@ -388,6 +395,18 @@ export class MediaController {
     return f ? (this.subtitleFiles.find((x) => matchesVideo(x.name, f.name)) ?? null) : null;
   }
 
+  private embedded = new Map<string, { key: string; file: File; header: MkvHeader }>();
+
+  /** The Matroska file mapped to this item, for its text subtitle tracks (C-17.4); the same object each time. */
+  embeddedFor(item: Item): { key: string; file: File; header: MkvHeader } | null {
+    const f = this.mapping.get(item.id);
+    const header = f?.file ? this.inspections.get(f.key)?.header : null;
+    if (!f?.file || !header) return null;
+    let e = this.embedded.get(f.key);
+    if (!e) this.embedded.set(f.key, (e = { key: f.key, file: f.file, header }));
+    return e;
+  }
+
   /** The playlist item a file is mapped to, if any. */
   private itemFor(key: string): string | null {
     for (const [id, f] of this.mapping) if (f.key === key) return id;
@@ -412,9 +431,15 @@ export class MediaController {
 
   /** Reads a file's length and what it holds, and keeps it for matching. */
   private async read(file: File, key: string): Promise<LocalFile> {
-    const [duration, problem] = await Promise.all([probeDuration(file), fileProblemOf(file)]);
+    const [probed, inspection] = await Promise.all([probeDuration(file), inspectFile(file, thisBrowser(), forceRemux())]);
+    const problem = inspection.problem;
     if (problem) diag.add("media", `format: ${problem}`);
+    if (inspection.plan) diag.add("media", `rewrap as MP4 (${inspection.plan.why})`);
     this.formatProblems.set(key, problem);
+    this.inspections.set(key, inspection);
+    // A browser that can't open the MKV has no length from it: the file's own header says (C-15.4).
+    const fromHeader = inspection.header?.duration;
+    const duration = probed ?? (fromHeader ? Math.round(fromHeader * 1000) / 1000 : null);
     const known = { key, name: file.name, duration, file };
     this.candidates.push(known);
     return known;
