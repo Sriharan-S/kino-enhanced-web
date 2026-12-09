@@ -305,6 +305,42 @@ try {
   await sleep(1500);
   check((await hostSent()).join(",") === "pause", "Space elsewhere toggles once");
 
+  // Touch (C-12.8): a tap plays or pauses for everyone once no second tap follows; a double tap is fullscreen only.
+  // Chrome's own touch input (DevTools protocol), as a phone sends it: pointer events of type "touch", then a click.
+  const cdp = await host.context().newCDPSession(host);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  const touchTap = async (x, y) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await sleep(40);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  const videoCentre = async () => {
+    const b = await host.locator(".video-box video").boundingBox();
+    return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)];
+  };
+  {
+    const [x, y] = await videoCentre();
+    await touchTap(x, y);
+    await sleep(150);
+    const early = await host.evaluate(() => window.__sent.length);
+    await sleep(1350);
+    const tapped = (await hostSent()).join(",");
+    check(early === 0 && tapped === "play", `a tap on the video plays, once no second tap follows (${early}, ${tapped})`);
+    await touchTap(x, y);
+    await sleep(120);
+    await touchTap(x, y);
+    await sleep(1500);
+    const full = await host.evaluate(() => !!document.fullscreenElement);
+    if (full) await host.evaluate(() => document.exitFullscreen());
+    await sleep(300);
+    const doubled = (await hostSent()).join(",");
+    check(doubled === "" && full, `a double tap goes fullscreen and sends no play or pause (${full}, "${doubled}")`);
+    await touchTap(x, y);
+    await sleep(1500);
+    check((await hostSent()).join(",") === "pause", "a tap pauses again");
+  }
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+
   // ↓ and ↑ step this device's volume by 5% (C-12.7); Home restarts the item for everyone.
   const volume = () => host.evaluate(() => ({ v: document.querySelector("video").volume, m: document.querySelector("video").muted }));
   const vol0 = await volume();
@@ -363,6 +399,25 @@ try {
     await sleep(300);
     const shown = await host.evaluate(() => !document.querySelector(".stage")?.classList.contains("idle"));
     check(hidden && shown, `fullscreen controls hide after 3 s while playing, and a mouse move brings them back (${hidden}, ${shown})`);
+    // A tap while they are hidden only brings them back: it doesn't pause for everyone (C-12.8).
+    const hiddenAgain = await host
+      .waitForFunction(() => document.querySelector(".stage")?.classList.contains("idle"), null, { timeout: 6000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    await hostSent();
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    const [tx, ty] = await videoCentre();
+    await touchTap(tx, ty);
+    await sleep(800);
+    const wokeByTap = await host.evaluate(() => !document.querySelector(".stage")?.classList.contains("idle"));
+    const sentByTap = (await hostSent()).join(",");
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    check(
+      hiddenAgain && wokeByTap && sentByTap === "",
+      `in fullscreen, a tap while the bars are hidden only brings them back (${hiddenAgain}, ${wokeByTap}, "${sentByTap}")`,
+    );
     await host.evaluate(() => document.exitFullscreen());
     await host.locator("body").press(" ");
     await sleep(1000);

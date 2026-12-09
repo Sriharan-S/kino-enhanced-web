@@ -832,6 +832,8 @@ button.link:hover {
   position: relative;
   min-height: 0;
   overflow: hidden;
+  /* A double tap is Kino's fullscreen (C-12.8), not the browser's zoom. */
+  touch-action: manipulation;
 }
 .video-box video {
   width: 100%;

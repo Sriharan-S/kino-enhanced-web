@@ -11,6 +11,7 @@ import type { SoloPlayer } from "../player/solo";
 import type { PlaybackSwitch } from "../player/switch";
 import { clockTime, Dialog, formatTime, useLightDismiss } from "./common";
 import { Icon } from "./Icon";
+import { useVideoTaps } from "./videoTaps";
 import { bindSoloMediaSession } from "./mediaSession";
 import { droppedFiles, isDefaultView, PicturePanel, type PictureProps, usePictureBox, useWakeLock } from "./ScreenView";
 import {
@@ -162,11 +163,19 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
 
   // A click on the picture plays or pauses once it's clear it isn't half of a double-click (fullscreen).
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Touch and pen (C-12.8): a tap plays or pauses once no second tap follows, a double tap is fullscreen, and in
+  // fullscreen a tap while the bars are hidden only brings them back. The mouse keeps the click handling below.
+  const taps = useVideoTaps({
+    onPicture: (t: EventTarget) => t === v,
+    barsHidden: () => idleRef.current,
+    tap: () => togglePlay("tap on the video"),
+    doubleTap: () => fullscreen(),
+  });
   const onVideoClick = useCallback(
     (e: React.MouseEvent) => {
       if (e.target !== v) return;
-      if (wokeByTap.current) {
-        wokeByTap.current = false;
+      if (wokeByTap.current || taps.fromTouch(e)) {
+        wokeByTap.current = false; // a touch's click: the taps handled it (C-12.8)
         return;
       }
       if (clickTimer.current) clearTimeout(clickTimer.current);
@@ -179,7 +188,7 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
         togglePlay("click on the video");
       }, DOUBLE_CLICK_MS);
     },
-    [v, togglePlay],
+    [v, togglePlay, taps],
   );
   useEffect(() => () => void (clickTimer.current && clearTimeout(clickTimer.current)), []);
 
@@ -323,7 +332,13 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
           </button>
         </div>
 
-        <div className="video-box" ref={boxRef} onDoubleClick={(e) => e.target === v && fullscreen()} onClick={onVideoClick}>
+        <div
+          className="video-box"
+          ref={boxRef}
+          onDoubleClick={(e) => !taps.fromTouch(e) && e.target === v && fullscreen()}
+          onClick={onVideoClick}
+          {...taps.handlers}
+        >
           {solo.error ? (
             <div className="overlay">
               <div className="box">

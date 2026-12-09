@@ -19,6 +19,7 @@ import { MediaController } from "../player/controller";
 import type { PlaybackSwitch } from "../player/switch";
 import { useLightDismiss, clockTime, Dialog, describeError, formatTime, useSubscribe } from "./common";
 import { Icon } from "./Icon";
+import { useVideoTaps } from "./videoTaps";
 import { ChatPanel } from "./Chat";
 import { ReadyBanner } from "./Ready";
 import { SettingsDialog } from "./Settings";
@@ -310,11 +311,19 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
         !t.closest(".banner, .overlay, .toast-stack, button")),
     [playback],
   );
+  // Touch and pen (C-12.8): a tap plays or pauses once no second tap follows, a double tap is fullscreen, and in
+  // fullscreen a tap while the bars are hidden only brings them back. The mouse keeps the click handling below.
+  const taps = useVideoTaps({
+    onPicture: onPicture,
+    barsHidden: () => idleRef.current,
+    tap: () => togglePlay("tap on the video"),
+    doubleTap: () => fullscreen(),
+  });
   const onVideoClick = useCallback(
     (e: React.MouseEvent) => {
       if (!onPicture(e.target)) return;
-      if (wokeByTap.current) {
-        wokeByTap.current = false;
+      if (wokeByTap.current || taps.fromTouch(e)) {
+        wokeByTap.current = false; // a touch's click: the taps handled it (C-12.8)
         return;
       }
       if (clickTimer.current) clearTimeout(clickTimer.current);
@@ -327,7 +336,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
         togglePlay("click on the video");
       }, DOUBLE_CLICK_MS);
     },
-    [onPicture, togglePlay],
+    [onPicture, togglePlay, taps],
   );
   useEffect(() => () => void (clickTimer.current && clearTimeout(clickTimer.current)), []);
 
@@ -568,9 +577,13 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
         <div
           className="video-box"
           ref={boxRef}
-          onDoubleClick={(e) => onPicture(e.target) && fullscreen()}
+          onDoubleClick={(e) => !taps.fromTouch(e) && onPicture(e.target) && fullscreen()}
           onClick={onVideoClick}
-          onPointerMove={onPopsPointer}
+          {...taps.handlers}
+          onPointerMove={(e) => {
+            taps.handlers.onPointerMove(e);
+            onPopsPointer(e);
+          }}
           onPointerLeave={() => popsRef.current?.classList.remove("near")}
         >
           {hold && hold.length > 0 && (

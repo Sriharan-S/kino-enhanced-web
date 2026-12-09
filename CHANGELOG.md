@@ -6,6 +6,10 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Touch screens:** on a phone or tablet, a tap on the video plays or pauses for everyone (if your role allows it),
+  as a click does; a double tap goes fullscreen (or back) without playing or pausing; and in fullscreen, a tap while
+  the controls are hidden just brings them back. Double-tapping the video no longer zooms the page. The mouse works as
+  before.
 - **Fresher theatre choice when creating a screen:** if the theatres were last checked over a minute ago, Kino checks
   them again before creating, so **Automatic** picks the one that is fastest now. The lobby's refresh button (which
   checks the theatres and reloads the screens) is greyed out while it runs, so a second press doesn't ask twice.
