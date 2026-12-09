@@ -3,6 +3,7 @@
 // decodes nothing: frames go to the fragmented-MP4 muxer (core/fmp4.ts) as they are, and text cues to the subtitle
 // layer. Pure apart from the reads, so it is unit tested with files the tests write themselves.
 import type { ReadAt } from "./formats";
+import { type Chapter, tidyChapters } from "./chapters";
 import type { Cue } from "./subs";
 
 export const ID = {
@@ -64,6 +65,13 @@ export const ID = {
   ReferenceBlock: 0xfb,
   Tags: 0x1254c367,
   Chapters: 0x1043a770,
+  EditionEntry: 0x45b9,
+  EditionFlagDefault: 0x45db,
+  ChapterAtom: 0xb6,
+  ChapterTimeStart: 0x91,
+  ChapterFlagHidden: 0x98,
+  ChapterDisplay: 0x80,
+  ChapString: 0x85,
   Attachments: 0x1941a469,
   Void: 0xec,
 } as const;
@@ -132,6 +140,8 @@ export interface MkvHeader {
   segmentEnd: number;
   /** The first cluster's offset, or null when there is none. */
   firstCluster: number | null;
+  /** The default edition's chapters (C-12.12), hidden ones left out. */
+  chapters: Chapter[];
 }
 
 export interface Frame {
@@ -253,12 +263,14 @@ export async function readMkvHeader(read: ReadAt, size: number): Promise<MkvHead
     segmentStart,
     segmentEnd,
     firstCluster: null,
+    chapters: [],
   };
   let rawDuration: number | null = null;
   const seeks = new Map<number, number>();
   let haveTracks = false;
   let haveCues = false;
   let haveInfo = false;
+  let haveChapters = false;
 
   const readElement = async (at: number, want: number) => {
     const h = await read(at, 16);
@@ -276,6 +288,9 @@ export async function readMkvHeader(read: ReadAt, size: number): Promise<MkvHead
     } else if (id === ID.Tracks) {
       haveTracks = true;
       header.tracks = parseTracks(body);
+    } else if (id === ID.Chapters) {
+      haveChapters = true;
+      header.chapters = parseChapters(body);
     } else if (id === ID.Cues) {
       haveCues = true;
       header.cues = parseCues(body, segmentStart);
@@ -305,7 +320,7 @@ export async function readMkvHeader(read: ReadAt, size: number): Promise<MkvHead
       break;
     }
     if (e.size < 0) break;
-    if ([ID.Info, ID.Tracks, ID.Cues, ID.SeekHead].includes(e.id as never) && e.size <= MAX_HEADER_ELEMENT)
+    if ([ID.Info, ID.Tracks, ID.Cues, ID.SeekHead, ID.Chapters].includes(e.id as never) && e.size <= MAX_HEADER_ELEMENT)
       take(e.id, await read(dataAt, e.size));
     at = dataAt + e.size;
   }
@@ -314,6 +329,7 @@ export async function readMkvHeader(read: ReadAt, size: number): Promise<MkvHead
     [ID.Info, haveInfo],
     [ID.Tracks, haveTracks],
     [ID.Cues, haveCues],
+    [ID.Chapters, haveChapters],
   ] as const) {
     const pos = seeks.get(id);
     if (done || pos === undefined || pos >= segmentEnd) continue;
@@ -445,6 +461,31 @@ function readEncodings(b: Uint8Array, s: number, e: number, t: MkvTrack) {
     else if (algo === 0) t.zlib = true;
     else t.unreadable = true;
   }
+}
+
+/** The default edition (else the first), its visible top-level chapters: start (ns) and first display string. */
+function parseChapters(b: Uint8Array): Chapter[] {
+  const editions: { isDefault: boolean; chapters: Chapter[] }[] = [];
+  for (const [id, s, e] of children(b, 0, b.length)) {
+    if (id !== ID.EditionEntry) continue;
+    const ed = { isDefault: false, chapters: [] as Chapter[] };
+    for (const [cid, cs, ce] of children(b, s, e)) {
+      if (cid === ID.EditionFlagDefault) ed.isDefault = uint(b, cs, ce) !== 0;
+      if (cid !== ID.ChapterAtom) continue;
+      let start = -1;
+      let hidden = false;
+      let title = "";
+      for (const [aid, as, ae] of children(b, cs, ce)) {
+        if (aid === ID.ChapterTimeStart) start = uint(b, as, ae);
+        else if (aid === ID.ChapterFlagHidden) hidden = uint(b, as, ae) !== 0;
+        else if (aid === ID.ChapterDisplay && !title)
+          for (const [did, ds, de] of children(b, as, ae)) if (did === ID.ChapString) title = text(b, ds, de);
+      }
+      if (start >= 0 && !hidden) ed.chapters.push({ time: start / 1e9, title });
+    }
+    editions.push(ed);
+  }
+  return tidyChapters((editions.find((e) => e.isDefault) ?? editions[0])?.chapters ?? []);
 }
 
 function parseCues(b: Uint8Array, segmentStart: number): CuePoint[] {

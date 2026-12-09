@@ -38,6 +38,7 @@ export interface MkvSpec {
   tracks: TrackSpec[];
   clusters: ClusterSpec[];
   cues?: boolean;
+  editions?: { isDefault?: boolean; chapters: { ms: number; title: string; hidden?: boolean }[] }[];
 }
 export function writeMkv(spec: MkvSpec): Uint8Array;
 export function concat(parts: (Uint8Array | number[])[]): Uint8Array;

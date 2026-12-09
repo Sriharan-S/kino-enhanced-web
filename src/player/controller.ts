@@ -16,6 +16,9 @@ import { type Item, Permissions } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
 import { type FileInspection, inspectFile, thisBrowser } from "../core/formats";
 import type { MkvHeader } from "../core/mkv";
+import type { Chapter } from "../core/chapters";
+
+const NO_CHAPTERS: Chapter[] = [];
 import { matchesVideo, subFormatOf } from "../core/subs";
 import { DEFAULT_SETTINGS, YOUTUBE_SETTINGS } from "../core/sync";
 import { forceRemux, type LocalFeed, openLocal } from "./remux";
@@ -405,6 +408,12 @@ export class MediaController {
     let e = this.embedded.get(f.key);
     if (!e) this.embedded.set(f.key, (e = { key: f.key, file: f.file, header }));
     return e;
+  }
+
+  /** The chapters of the file mapped to this item (C-12.12); empty when none or not read yet. */
+  chaptersFor(item: Item): Chapter[] {
+    const f = this.mapping.get(item.id);
+    return (f && this.inspections.get(f.key)?.chapters) || NO_CHAPTERS;
   }
 
   /** The playlist item a file is mapped to, if any. */

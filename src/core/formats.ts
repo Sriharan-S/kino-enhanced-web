@@ -1,6 +1,7 @@
 // What a file holds, and whether this browser can play it (spec §15, roadmap C-15.2, C-15.3). A small reader for the
 // container header: MP4/MOV (the sample entries in `moov`) and Matroska/WebM (the CodecIDs in `Tracks`); AVI, MPEG-TS,
 // WMV and FLV are recognised by their first bytes. It reads slices of the File, never the whole of it.
+import { type Chapter, parseChpl } from "./chapters";
 import { type MkvHeader, readMkvHeader } from "./mkv";
 import { planRemux, type RemuxPlan } from "./remux";
 
@@ -19,6 +20,8 @@ export interface MediaInfo {
   container: Container;
   video: Codec[];
   audio: Codec[];
+  /** MP4 chapters (Nero chpl), when the file has them (C-12.12). */
+  chapters?: Chapter[];
 }
 
 /** Reads `length` bytes at `offset` (fewer at the end). */
@@ -107,7 +110,7 @@ async function probeMp4(read: ReadAt, size: number, head: Uint8Array): Promise<M
     if (type === "moov") {
       if (len > MAX_HEADER) break;
       const moov = await read(at, len);
-      return { container, ...mp4Tracks(moov, headLen) };
+      return { container, ...mp4Tracks(moov, headLen), chapters: mp4Chapters(moov, headLen) };
     }
     at += len;
   }
@@ -157,6 +160,13 @@ function mp4Tracks(moov: Uint8Array, headLen = 8): { video: Codec[]; audio: Code
     else if (handler === "soun") audio.push(codecOf(fourcc, MP4_AUDIO));
   }
   return { video, audio };
+}
+
+/** moov/udta/chpl, the Nero chapter list. */
+function mp4Chapters(moov: Uint8Array, headLen: number): Chapter[] {
+  const udta = child(moov, headLen, moov.length, "udta");
+  const chpl = udta && child(moov, udta[1], udta[2], "chpl");
+  return chpl ? parseChpl(moov.subarray(chpl[1], chpl[2])) : [];
 }
 
 function codecOf(id: string, table: Record<string, [string, string | null]>): Codec {
@@ -374,6 +384,8 @@ export interface FileInspection {
   header: MkvHeader | null;
   /** How Kino rewraps it for this browser (C-15.4), or null when the browser opens the file itself. */
   plan: RemuxPlan | null;
+  /** Its chapters (C-12.12): Matroska's, or MP4's chpl; empty when it has none. */
+  chapters: Chapter[];
 }
 
 /**
@@ -394,9 +406,10 @@ export async function inspectFile(file: File, browser: Browser = thisBrowser(), 
         // a broken header: the browser has its go
       }
     }
-    return { problem: plan ? remuxProblem(plan) : playProblem(info, browser), header, plan };
+    const chapters = header?.chapters ?? info.chapters ?? [];
+    return { problem: plan ? remuxProblem(plan) : playProblem(info, browser), header, plan, chapters };
   } catch {
-    return { problem: null, header: null, plan: null };
+    return { problem: null, header: null, plan: null, chapters: [] };
   }
 }
 

@@ -1424,6 +1424,15 @@ try {
     const mkv = writeMkv({
       duration: 10_000,
       cues: true,
+      editions: [
+        {
+          isDefault: true,
+          chapters: [
+            { ms: 0, title: "Start" },
+            { ms: 4000, title: "Middle" },
+          ],
+        },
+      ],
       tracks: [
         {
           number: 1,
@@ -1473,6 +1482,19 @@ try {
         () => false,
       );
     check(firstLine, "the file's own subtitle track shows (In the file)");
+    // Its chapters (C-12.12): one mark (the one at 0 s isn't drawn), and the preview names the chapter.
+    const marks = await mkvPage.locator(".chapter-mark").count();
+    const bar = await mkvPage.locator(".controls .seek").boundingBox();
+    await mkvPage.mouse.move(bar.x + bar.width * 0.6, bar.y + bar.height / 2);
+    const named = await mkvPage
+      .locator(".seek-preview")
+      .textContent({ timeout: 3000 })
+      .catch(() => null);
+    await mkvPage.mouse.move(bar.x + bar.width * 0.6, bar.y - 150);
+    check(
+      marks === 1 && /· Middle$/.test(named ?? ""),
+      `its chapters are marked on the seek bar and named in the preview (${marks}, ${named})`,
+    );
     // A seek outside what is buffered reads on from the nearest cue.
     await mkvPage.evaluate(() => (document.querySelector("video").currentTime = 7));
     const seeked = await mkvPage

@@ -93,6 +93,15 @@ export const ID = {
   Block: 0xa1,
   BlockDuration: 0x9b,
   ReferenceBlock: 0xfb,
+  Chapters: 0x1043a770,
+  EditionEntry: 0x45b9,
+  EditionFlagDefault: 0x45db,
+  ChapterAtom: 0xb6,
+  ChapterUID: 0x73c4,
+  ChapterTimeStart: 0x91,
+  ChapterFlagHidden: 0x98,
+  ChapterDisplay: 0x80,
+  ChapString: 0x85,
 };
 
 /**
@@ -160,7 +169,32 @@ export function writeMkv(spec) {
   const scale = spec.timecodeScale ?? 1_000_000;
   const ebml = el(ID.EBML, strEl(ID.DocType, spec.docType ?? "matroska"));
   const info = el(ID.Info, uintEl(ID.TimecodeScale, scale), ...(spec.duration ? [floatEl(ID.Duration, spec.duration)] : []));
-  const tracks = el(ID.Tracks, ...spec.tracks.map(trackEntry));
+  const tracks = concat([
+    el(ID.Tracks, ...spec.tracks.map(trackEntry)),
+    // Chapters: editions of { isDefault?, chapters: [{ ms, title, hidden? }] }.
+    ...(spec.editions
+      ? [
+          el(
+            ID.Chapters,
+            ...spec.editions.map((ed) =>
+              el(
+                ID.EditionEntry,
+                ...(ed.isDefault ? [uintEl(ID.EditionFlagDefault, 1)] : []),
+                ...ed.chapters.map((c, i) =>
+                  el(
+                    ID.ChapterAtom,
+                    uintEl(ID.ChapterUID, i + 1),
+                    uintEl(ID.ChapterTimeStart, c.ms * 1_000_000),
+                    ...(c.hidden ? [uintEl(ID.ChapterFlagHidden, 1)] : []),
+                    el(ID.ChapterDisplay, strEl(ID.ChapString, c.title)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : []),
+  ]);
   const clusters = spec.clusters.map((c) => {
     const blocks = c.blocks.map((b) => {
       const [laceFlags, data] = b.lace ? lace(b.lace[0], b.lace[1]) : [0, b.data];

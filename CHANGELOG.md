@@ -6,6 +6,9 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Chapter marks:** the seek bar shows a small mark at each chapter of a file that has chapters (MKV files, and MP4
+  files with chapters as most tools write them), and hovering over the bar shows the chapter's name next to the time,
+  as in Kino for Windows.
 - **MKV files in more browsers:** in browsers that can't open MKV files themselves (Firefox, Safari), Kino now
   rewraps them as it plays, without converting the picture or sound, when the video is H.264, HEVC (where the
   browser plays HEVC) or AV1 and the audio is AAC, Opus or MP3. Seeking works as usual. In Chrome and Edge, an MKV

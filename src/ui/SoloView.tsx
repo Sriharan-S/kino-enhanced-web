@@ -14,7 +14,16 @@ import { clockTime, Dialog, formatTime, useLightDismiss } from "./common";
 import { Icon } from "./Icon";
 import { useVideoTaps } from "./videoTaps";
 import { bindSoloMediaSession } from "./mediaSession";
-import { droppedFiles, isDefaultView, PicturePanel, type PictureProps, usePictureBox, useWakeLock } from "./ScreenView";
+import {
+  ChapterMarks,
+  droppedFiles,
+  isDefaultView,
+  PicturePanel,
+  type PictureProps,
+  previewText,
+  usePictureBox,
+  useWakeLock,
+} from "./ScreenView";
 import { effectiveSubChoice, subOffsetName } from "../core/subChoice";
 import {
   embeddedList,
@@ -449,6 +458,7 @@ function SoloControls(props: {
   picture: PictureProps | null;
 }) {
   const { solo, playback } = props;
+  const chapters = solo.inspection?.chapters ?? [];
   const [scrub, setScrub] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
@@ -505,10 +515,11 @@ function SoloControls(props: {
             if (t === null || !duration || width === 0) return null;
             return (
               <span className="seek-preview mono" style={{ left: seekXAt(t, width, duration) }} aria-hidden="true">
-                {clockTime(t)}
+                {previewText(t, chapters)}
               </span>
             );
           })()}
+          <ChapterMarks chapters={chapters} duration={duration} width={seekRef.current?.clientWidth ?? 0} />
         </div>
         <span className="time mono muted" aria-label="Duration">
           {clockTime(duration)}

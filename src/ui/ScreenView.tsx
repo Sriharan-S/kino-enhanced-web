@@ -30,6 +30,7 @@ import { MAX_FLOATING_REACTIONS, REACTION_MS } from "../core/chat";
 import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
 import { StatusReporter } from "../core/sync";
 import { decodeSubtitles, parseSubtitles, type Cue, type SubFormat } from "../core/subs";
+import { type Chapter, chapterAt, chapterMarks } from "../core/chapters";
 import {
   embeddedList,
   loadSubOffset,
@@ -804,6 +805,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
             onTab: showTab,
           }}
           picture={pictureFor ? { ...picture, change: changePicture, reset: resetPicture } : null}
+          chapters={item && item.kind === "local" ? controller.chaptersFor(item) : NO_CHAPTERS}
         />
       </div>
 
@@ -927,6 +929,8 @@ function Controls(props: {
   panel: PanelTabs;
   /** The picture settings, or null when they don't apply (no item, or YouTube). */
   picture: PictureProps | null;
+  /** The file's chapters (C-12.12): marks on the seek bar, titles in its preview. */
+  chapters: Chapter[];
 }) {
   const { session: s, playback, canToggle, canSeek, canSkip } = props;
   useSubscribe(s.ticked);
@@ -995,10 +999,11 @@ function Controls(props: {
             if (t === null || !duration || width === 0) return null;
             return (
               <span className="seek-preview mono" style={{ left: seekXAt(t, width, duration) }} aria-hidden="true">
-                {clockTime(t)}
+                {previewText(t, props.chapters)}
               </span>
             );
           })()}
+          <ChapterMarks chapters={props.chapters} duration={duration} width={seekRef.current?.clientWidth ?? 0} />
         </div>
         <span className="time mono muted" aria-label="Duration">
           {clockTime(duration)}
@@ -1889,6 +1894,27 @@ function LinkDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+const NO_CHAPTERS: Chapter[] = [];
+
+/** The seek preview's text: the time, and the chapter's title when it falls in a titled one (as on Windows). */
+export function previewText(t: number, chapters: readonly Chapter[]): string {
+  const title = chapterAt(chapters, t);
+  return title ? `${clockTime(t)} · ${title}` : clockTime(t);
+}
+
+/** A 2 px mark per chapter over the seek bar, where the thumb would be at its start (C-12.12). */
+export function ChapterMarks({ chapters, duration, width }: { chapters: readonly Chapter[]; duration: number | null; width: number }) {
+  const marks = chapterMarks(chapters, duration);
+  if (!marks.length || !duration || width === 0) return null;
+  return (
+    <span className="chapter-marks" aria-hidden="true">
+      {marks.map((c) => (
+        <span key={c.time} className="chapter-mark" style={{ left: seekXAt(c.time, width, duration) - 1 }} />
+      ))}
+    </span>
   );
 }
 
