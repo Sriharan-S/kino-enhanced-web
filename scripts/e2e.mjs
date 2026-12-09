@@ -276,7 +276,10 @@ try {
     const orig = WebSocket.prototype.send;
     window.__seeks = [];
     WebSocket.prototype.send = function (d) {
-      const text = typeof d === "string" ? d : "";
+      window.__ws = this; // the screen's socket, for a pause that comes from no input on this page
+      let text = typeof d === "string" ? d : "";
+      // A role the theatre must refuse (ranked 1000, above any custom role), to see the refusal on the roles page.
+      if (window.__refuseRole && /"type":"roles.create"/.test(text)) d = text = text.replace(/"position":\d+/, '"position":1000');
       const m = /"type":"(play|pause)"/.exec(text);
       if (m) window.__sent.push(m[1]);
       const seek = /"type":"seek".*?"to":([-\d.e]+)/.exec(text);
@@ -419,8 +422,47 @@ try {
       hiddenAgain && wokeByTap && sentByTap === "",
       `in fullscreen, a tap while the bars are hidden only brings them back (${hiddenAgain}, ${wokeByTap}, "${sentByTap}")`,
     );
+    // The same for a mouse click (C-12.13): it wakes the bars and doesn't pause for everyone.
+    const isIdle = () => host.evaluate(() => !!document.querySelector(".stage")?.classList.contains("idle"));
+    const waitIdle = () =>
+      host
+        .waitForFunction(() => document.querySelector(".stage")?.classList.contains("idle"), null, { timeout: 6000 })
+        .then(
+          () => true,
+          () => false,
+        );
+    const hidden3 = await waitIdle();
+    await host.mouse.click(tx, ty);
+    await sleep(800);
+    const clickWoke = !(await isIdle());
+    const sentByClick = (await hostSent()).join(",");
+    check(
+      hidden3 && clickWoke && sentByClick === "",
+      `in fullscreen, a click while the bars are hidden only brings them back (${hidden3}, ${clickWoke}, "${sentByClick}")`,
+    );
+    // A pause from elsewhere (sent straight on the socket, no input on this page) brings them back and keeps them
+    // (C-12.13).
+    const hidden4 = await waitIdle();
+    await host.evaluate(() => window.__ws.send(JSON.stringify({ type: "pause", data: {} })));
+    const backOnPause = await host
+      .waitForFunction(
+        () => !document.querySelector(".stage")?.classList.contains("idle") && document.querySelector("video")?.paused,
+        null,
+        {
+          timeout: 5000,
+        },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    await sleep(3500);
+    const stayed = !(await isIdle());
+    check(
+      hidden4 && backOnPause && stayed,
+      `a pause from elsewhere brings the fullscreen bars back, and they stay (${hidden4}, ${backOnPause}, ${stayed})`,
+    );
     await host.evaluate(() => document.exitFullscreen());
-    await host.locator("body").press(" ");
     await sleep(1000);
     await hostSent();
   } else {
@@ -969,8 +1011,23 @@ try {
     );
   check(unmuted, "unmuting gives the input back");
 
-  // A new role with one permission, assigned from the menu (C-8.5.2, C-8.6).
+  // A refused create shows on the roles page (C-8.5): the theatre is sent a role at the host's own rank.
   await host.getByRole("button", { name: "Roles", exact: true }).click();
+  await host.evaluate(() => (window.__refuseRole = true));
+  await host.getByRole("button", { name: "＋ New role" }).click();
+  await host.locator(".dialog label.field", { hasText: "Name" }).locator("input").fill("Refused");
+  await host.locator(".dialog").getByRole("button", { name: "Create" }).click();
+  const refusal = await host
+    .locator(".dialog .error-text")
+    .textContent({ timeout: 10_000 })
+    .catch(() => null);
+  await host.evaluate(() => (window.__refuseRole = false));
+  check(
+    /position must be|rank below your own/i.test(refusal ?? "") &&
+      (await host.locator(".dialog .list-item", { hasText: "Refused" }).count()) === 0,
+    `a role the theatre refuses says why on the roles page (${refusal})`,
+  );
+  // A new role with one permission, assigned from the menu (C-8.5.2, C-8.6).
   await host.getByRole("button", { name: "＋ New role" }).click();
   await host.locator(".dialog label.field", { hasText: "Name" }).locator("input").fill("DJ");
   await host.getByLabel("Add local files").check();
