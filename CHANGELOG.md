@@ -6,6 +6,16 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Change your name while watching:** in Viewers, your own row has **Change name…**. Everyone sees the new name at
+  once, and chat says "*old name* is now called *new name*". Messages you sent before keep the name they were sent
+  with. You can change it up to 5 times a minute. (Needs an up-to-date theatre; on older ones the new name applies
+  from the next screen you join, as before.)
+- **What's playing, in the lobby (host's choice):** screen settings has **Show what's playing in the lobby**. It's
+  off by default. When it's on and the screen is public, the screen's card in the lobby says "Now playing: *title*",
+  and searching the lobby finds it too. Private screens never show it.
+- **Only people allowed to invite see the code:** the **Invite…** button, the code, the links and **New code** show
+  only for the host, co-hosts and anyone whose role allows inviting. After a new code, only they get it. Everyone else
+  stays connected (and reconnects as usual), but can't pass on the new code.
 - **No more strip beside the video:** Viewers, Playlist and Chat are now icons in the player's controls, just left of
   the audio, subtitle and fullscreen buttons behind a thin divider, with their counts (unread chat in the accent colour). One opens the side panel on it; the panel's ✕ closes it, and
   the video takes the whole width. On narrow screens the tab row under the video stays as it was.

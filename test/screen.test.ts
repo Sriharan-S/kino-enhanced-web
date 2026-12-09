@@ -23,6 +23,7 @@ const draft = (over: Partial<Parameters<typeof settingsChanges>[1]> = {}) => ({
   showDevices: true,
   autoAdvance: true,
   bufferingPolicy: "keep" as const,
+  showNowPlaying: null as boolean | null,
   ...over,
 });
 
@@ -54,6 +55,16 @@ describe("settings changes (C-5.11)", () => {
     expect(settingsChanges(screen, draft({ name: "x".repeat(65) }))).toHaveProperty("error");
     expect(settingsChanges(screen, draft({ maxViewers: 1 }))).toHaveProperty("error");
     expect(settingsChanges(screen, draft({ maxViewers: 26 }))).toHaveProperty("error");
+  });
+});
+
+describe("now playing in the lobby (C-4.8)", () => {
+  it("is sent only when it changed, and only to theatres that have the setting", () => {
+    const withSetting = { ...screen, showNowPlaying: false };
+    expect(settingsChanges(withSetting, draft({ showNowPlaying: false }))).toEqual({ changes: {} });
+    expect(settingsChanges(withSetting, draft({ showNowPlaying: true }))).toEqual({ changes: { showNowPlaying: true } });
+    // An older theatre (no showNowPlaying in its screen info): the checkbox isn't shown and nothing is sent.
+    expect(settingsChanges(screen, draft({ showNowPlaying: true }))).toEqual({ changes: {} });
   });
 });
 

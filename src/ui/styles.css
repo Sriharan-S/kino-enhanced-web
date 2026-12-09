@@ -592,6 +592,16 @@ input[type="range"] {
   color: var(--md-sys-color-on-surface-variant);
   font: var(--md-sys-typescale-body-medium);
 }
+.screen-row > div:first-child {
+  min-width: 0;
+}
+.screen-row .now-playing {
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-body-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .screen-row .count {
   display: inline-flex;
   align-items: center;

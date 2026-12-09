@@ -798,7 +798,11 @@ try {
     );
   check(everyone, 'the result "Everyone is ready" shows when all have answered');
 
-  // Invite (C-6.9, C-6.10): copy code and a sharing sentence; a new code needs confirming and reaches every client.
+  // Invite (C-6.9, C-6.10, C-6.11): copy code and a sharing sentence; a new code needs confirming. Only screen.invite holders
+  // see the code and get a new one.
+  const features = (await (await fetch(`${theatre}/info`)).json()).features ?? [];
+  const invitePermission = features.includes("invite.permission");
+  check((await viewer.getByRole("button", { name: "Invite…" }).count()) === 0, "a viewer without screen.invite has no Invite button");
   const oldCode = (await host.locator(".topbar .screen-name").getAttribute("data-code")).trim();
   await host.getByRole("button", { name: "Invite…" }).click();
   const sentence = await host.locator(".dialog label.field", { hasText: "Message to share" }).locator("input").inputValue();
@@ -810,22 +814,64 @@ try {
   await host.getByRole("button", { name: "New code…" }).click();
   check((await host.getByText("The old code and links stop working").count()) === 1, "a new code asks for confirmation first");
   await host.locator(".dialog .actions").getByRole("button", { name: "New code", exact: true }).click();
-  const newCodeShown = await viewer
-    .waitForFunction((old) => (document.querySelector(".topbar .screen-name")?.getAttribute("data-code") ?? old).trim() !== old, oldCode, {
-      timeout: 10_000,
-    })
-    .then(
-      () => true,
-      () => false,
-    );
-  check(newCodeShown, "the new code reaches the viewer");
   await host.waitForFunction((old) => (document.querySelector(".topbar .screen-name")?.getAttribute("data-code") ?? old) !== old, oldCode, {
     timeout: 10_000,
   });
+  if (invitePermission) {
+    await sleep(800);
+    const viewerCode = (await viewer.locator(".topbar .screen-name").getAttribute("data-code")).trim();
+    check(viewerCode === oldCode, "the new code isn't sent to a viewer without screen.invite");
+  } else {
+    const newCodeShown = await viewer
+      .waitForFunction(
+        (old) => (document.querySelector(".topbar .screen-name")?.getAttribute("data-code") ?? old).trim() !== old,
+        oldCode,
+        {
+          timeout: 10_000,
+        },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    check(newCodeShown, "the new code reaches the viewer (theatre without invite.permission)");
+  }
   const code2 = (await host.locator(".topbar .screen-name").getAttribute("data-code")).trim();
   const oldGone = (await fetch(`${theatre}/resolve/${oldCode}`)).status === 404;
   check(oldGone && code2 !== oldCode, `the old code stops working (${oldCode} → ${code2})`);
   await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
+
+  // Display name (C-3.2): the viewer changes it in the screen; the host sees it at once and chat says so.
+  if (features.includes("name.set")) {
+    await viewer.locator(".viewer", { hasText: "you" }).getByRole("button", { name: "Change name…" }).click();
+    await viewer.locator(".dialog input").fill("Viewer Renamed");
+    await viewer.locator(".dialog").getByRole("button", { name: "Save" }).click();
+    const seen = await host
+      .locator(".viewer", { hasText: "Viewer Renamed" })
+      .waitFor({ timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(seen, "a name changed in the screen shows for the host at once");
+    await host.getByRole("tab", { name: /^Chat/ }).click();
+    const inChat = await host
+      .getByText("Viewer is now called Viewer Renamed")
+      .first()
+      .waitFor({ timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(inChat, 'chat says "Viewer is now called Viewer Renamed"');
+    await host.getByRole("tab", { name: /^Viewers/ }).click();
+    await viewer.locator(".viewer", { hasText: "you" }).getByRole("button", { name: "Change name…" }).click();
+    await viewer.locator(".dialog input").fill("Viewer");
+    await viewer.locator(".dialog").getByRole("button", { name: "Save" }).click();
+    await host.locator(".viewer", { hasText: "Viewer Renamed" }).waitFor({ state: "detached", timeout: 10_000 });
+  } else {
+    check((await viewer.getByRole("button", { name: "Change name…" }).count()) === 0, "no in-screen rename on a theatre without name.set");
+  }
 
   // People (step 4): the actions menu, roles, overrides, co-hosts and handing over the host role.
   const menuFor = async (page, name) => {
@@ -936,6 +982,24 @@ try {
       () => false,
     );
   check(co, 'Make co-host shows "co-host #1"');
+  if (invitePermission) {
+    const gotCode = await viewer
+      .waitForFunction((c) => document.querySelector(".topbar .screen-name")?.getAttribute("data-code") === c, code2, { timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(gotCode, "a new co-host gets the current code");
+    await viewer.getByRole("tab", { name: /^Viewers/ }).click();
+    const canShare = await viewer
+      .getByRole("button", { name: "Invite…" })
+      .waitFor({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(canShare, "and the Invite button");
+  }
   if (shots) {
     await menuFor(host, "Viewer");
     await host.screenshot({ path: join(shots, "e2e-viewers.png") });
@@ -973,6 +1037,31 @@ try {
   await viewer.locator(".lobby").waitFor();
   await host.waitForFunction(() => document.querySelectorAll(".side .list-item").length === 1, null, { timeout: 10_000 });
   check(true, "viewer left and the host's list updated");
+
+  // Now playing in the lobby (C-4.8): off by default; the host turns it on in screen settings; the lobby card shows it.
+  if (features.includes("lobby.nowPlaying")) {
+    const card = viewer.locator(".screen-row", { hasText: "Browser e2e renamed" });
+    await viewer.getByRole("button", { name: "Refresh" }).click();
+    await card.waitFor({ timeout: 10_000 });
+    check((await card.locator(".now-playing").count()) === 0, "the lobby shows no title until the host turns it on");
+    await host.getByRole("button", { name: "Screen settings", exact: true }).click();
+    await host.getByLabel("Show what's playing in the lobby (public screens only)").check();
+    await host.locator(".dialog").getByRole("button", { name: "Save" }).click();
+    await host.locator(".dialog").getByRole("button", { name: "Done" }).click();
+    const title = ((await host.locator(".topbar .title").textContent()) ?? "").trim();
+    let shown = "";
+    for (let i = 0; i < 20 && !shown; i++) {
+      await viewer.getByRole("button", { name: "Refresh" }).click();
+      await sleep(500);
+      shown = (
+        (await card
+          .locator(".now-playing")
+          .textContent({ timeout: 1000 })
+          .catch(() => "")) ?? ""
+      ).trim();
+    }
+    check(shown === `Now playing: ${title}`, `the lobby card shows "${shown}"`);
+  }
 
   // Pasting an invite link into the code box joins that screen (C-6.2).
   await viewer.getByLabel("Screen code or invite link").fill(`https://kino.sriharan.me/join#local/${code2.toLowerCase()}`);

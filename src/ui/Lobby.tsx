@@ -318,6 +318,11 @@ export function Lobby(props: Props) {
                     {e.theatre.name}
                     {e.pingMs !== null ? ` · ${Math.round(e.pingMs)} ms` : ""}
                   </div>
+                  {e.screen.nowPlaying && (
+                    <div className="now-playing" title={e.screen.nowPlaying}>
+                      Now playing: {e.screen.nowPlaying}
+                    </div>
+                  )}
                 </div>
                 <div className="count">
                   <Icon name="viewers" size={18} />

@@ -342,6 +342,7 @@ export function applyLobbyQuery(entries: LobbyEntry[], q: LobbyQuery): LobbyEntr
         (!search ||
           e.screen.name.toLowerCase().includes(search) ||
           !!e.screen.host?.toLowerCase().includes(search) ||
+          !!e.screen.nowPlaying?.toLowerCase().includes(search) ||
           e.screen.code.toLowerCase() === search),
     )
     .sort((a, b) => {

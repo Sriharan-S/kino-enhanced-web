@@ -60,7 +60,18 @@ export function Ping({ rtt }: { rtt: number | null | undefined }) {
 
 type Pending = { kind: "ban" | "makeHost"; viewer: ViewerInfo } | { kind: "permissions"; viewer: ViewerInfo } | null;
 
-export function Viewers({ session: s, onOpenRoles, onInvite }: { session: ScreenSession; onOpenRoles: () => void; onInvite: () => void }) {
+export function Viewers({
+  session: s,
+  onOpenRoles,
+  onInvite,
+  onRename,
+}: {
+  session: ScreenSession;
+  onOpenRoles: () => void;
+  onInvite: () => void;
+  /** Set where the theatre lets you change your name in the screen (C-3.2). */
+  onRename?: () => void;
+}) {
   useSubscribe(s.changed);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
@@ -108,10 +119,12 @@ export function Viewers({ session: s, onOpenRoles, onInvite }: { session: Screen
         </button>
       </div>
       <div className="row" style={{ marginBottom: 8, flexWrap: "wrap" }}>
-        <button className="btn small" onClick={onInvite}>
-          <Icon name="invite" size={16} />
-          Invite…
-        </button>
+        {s.canInvite && (
+          <button className="btn small" onClick={onInvite}>
+            <Icon name="invite" size={16} />
+            Invite…
+          </button>
+        )}
         {s.can(Permissions.ReadyCheck) && (
           <button
             className="btn small"
@@ -178,6 +191,11 @@ export function Viewers({ session: s, onOpenRoles, onInvite }: { session: Screen
                   )}
                 </div>
               </div>
+              {v.id === s.self?.id && onRename && (
+                <button className="btn small ghost" onClick={onRename} title="Change your name">
+                  Change name…
+                </button>
+              )}
               {v.id !== s.self?.id && (
                 <ViewerMenu
                   open={menuFor === v.id}

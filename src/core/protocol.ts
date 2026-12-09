@@ -3,6 +3,16 @@
 
 export const PROTOCOL_VERSION = 1;
 
+/** Additive theatre features (`features` in /info and welcome): used only when the theatre lists them. */
+export const Features = {
+  /** Change your display name while in a screen (C-3.2). */
+  NameSet: "name.set",
+  /** The "show what's playing in the lobby" screen setting (C-4.8). */
+  LobbyNowPlaying: "lobby.nowPlaying",
+  /** Only screen.invite holders get the current code (C-6.11). */
+  InvitePermission: "invite.permission",
+} as const;
+
 export interface Anchor {
   itemId: string | null;
   state: "playing" | "paused";
@@ -68,6 +78,8 @@ export interface ScreenInfo {
   showDevices: boolean;
   autoAdvance?: boolean;
   bufferingPolicy?: "keep" | "wait";
+  /** Show the current item's title in the lobby (public screens). Absent on theatres without lobby.nowPlaying. */
+  showNowPlaying?: boolean;
 }
 
 export interface CoHostInfo {
@@ -124,6 +136,8 @@ export interface Welcome {
   item: Item | null;
   anchor: Anchor;
   serverTime: number;
+  /** Additive features of this theatre (see Features); absent on older theatres. */
+  features?: string[];
 }
 
 export interface ServerError {
@@ -189,6 +203,7 @@ export interface TheatreInfo {
   minProtocol: number;
   status: string;
   time: number;
+  features?: string[];
 }
 
 export interface LobbyScreen {
@@ -198,6 +213,8 @@ export interface LobbyScreen {
   viewers: number;
   maxViewers: number;
   host: string | null;
+  /** The current item's title, when the host shows it (public screens only); absent on older theatres. */
+  nowPlaying?: string | null;
 }
 
 export interface ResolveResponse {

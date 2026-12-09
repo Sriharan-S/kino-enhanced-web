@@ -11,7 +11,7 @@ import {
   youTubeWatchUrl,
 } from "../core/media";
 import { load, store, type TheatreEntry } from "../core/net";
-import { type ChatMessage, expectedAt, type Item, Permissions, type ServerError } from "../core/protocol";
+import { type ChatMessage, expectedAt, Features, type Item, Permissions, type ServerError } from "../core/protocol";
 import { isGifLink } from "../core/chat";
 import { chatColor, chatInitial } from "../core/chatColors";
 import type { ScreenSession } from "../core/session";
@@ -53,6 +53,8 @@ interface Props {
   onLeave: (reason?: string) => void;
   /** A file that was playing alone (C-13.22), offered to this screen once, as `carryIntoScreen` (core/solo.ts) says. */
   carry?: { file: File; addToPlaylist: boolean; openNow: boolean } | null;
+  /** Opens the name dialog; the new name goes to the screen at once where the theatre supports it (C-3.2). */
+  onRename?: () => void;
 }
 
 /** Chat pop-ups shown at once over the video (C-18.8). */
@@ -67,7 +69,7 @@ const HIDE_CONTROLS_MS = 3000;
 /** Held seek keys step at most this often. */
 const SEEK_REPEAT_MS = 250;
 
-export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Props) {
+export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRename }: Props) {
   const controller = useMemo(() => new MediaController(s, playback), [s, playback]);
   const [, setVersion] = useState(0);
   const [tab, setTab] = useState<"viewers" | "playlist" | "chat">("viewers");
@@ -87,6 +89,11 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
   // Dialogs are drawn over the page, not inside the fullscreen video: opening one leaves fullscreen, or it would be
   // invisible (and every shortcut off while it is open).
   const dialogOpen = inviteOpen || settingsOpen || rolesOpen || linkOpen;
+  // Only screen.invite holders see the code (C-6.11): losing it closes the invite panel.
+  const canInvite = s.canInvite;
+  useEffect(() => {
+    if (inviteOpen && !canInvite) setInviteOpen(false);
+  }, [inviteOpen, canInvite]);
   useEffect(() => {
     if (dialogOpen && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   }, [dialogOpen]);
@@ -524,7 +531,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
           </div>
           <div className="screen-line room-pill">
             <span className={`dot ${s.reconnecting ? "warn" : "ok"}`} aria-hidden="true" />
-            <span className="screen-name" data-code={s.code} title={`Screen code ${s.code}`}>
+            <span className="screen-name" data-code={s.code} title={s.canInvite ? `Screen code ${s.code}` : undefined}>
               {s.screen?.visibility === "private" && (
                 <span title="Private screen" className="lock">
                   <Icon name="lock" size={16} />
@@ -831,7 +838,12 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
         </div>
         <div className="side-body" style={{ display: tab === "chat" ? "none" : undefined }}>
           {tab === "viewers" ? (
-            <Viewers session={s} onOpenRoles={() => setRolesOpen(true)} onInvite={() => setInviteOpen(true)} />
+            <Viewers
+              session={s}
+              onOpenRoles={() => setRolesOpen(true)}
+              onInvite={() => setInviteOpen(true)}
+              onRename={onRename && s.supports(Features.NameSet) ? onRename : undefined}
+            />
           ) : (
             <Playlist
               session={s}
@@ -850,7 +862,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry }: Pr
 
       {rolesOpen && <RolesDialog session={s} onClose={() => setRolesOpen(false)} />}
       {settingsOpen && s.screen && <SettingsDialog session={s} onClose={() => setSettingsOpen(false)} />}
-      {inviteOpen && <InviteDialog session={s} theatre={theatre} onClose={() => setInviteOpen(false)} />}
+      {inviteOpen && s.canInvite && <InviteDialog session={s} theatre={theatre} onClose={() => setInviteOpen(false)} />}
       {linkOpen && (
         <LinkDialog
           canExternal={s.can(Permissions.PlaylistAddExternal)}
@@ -1759,7 +1771,7 @@ function InviteDialog({ session: s, theatre, onClose }: { session: ScreenSession
       </label>
       {isPrivate && <p className="muted small">This screen is private: people also need its password.</p>}
       <div className="actions">
-        {s.can(Permissions.ScreenInvite) &&
+        {s.canInvite &&
           (confirmNew ? (
             <>
               <span className="small">Make a new code? The old code and links stop working.</span>

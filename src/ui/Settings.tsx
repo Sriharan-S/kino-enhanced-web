@@ -14,6 +14,8 @@ type Draft = {
   showDevices: boolean;
   autoAdvance: boolean;
   bufferingPolicy: "keep" | "wait";
+  /** null on theatres without lobby.nowPlaying (C-4.8): not shown, never sent. */
+  showNowPlaying: boolean | null;
 };
 
 const fromScreen = (sc: ScreenInfo): Draft => ({
@@ -25,6 +27,7 @@ const fromScreen = (sc: ScreenInfo): Draft => ({
   showDevices: sc.showDevices,
   autoAdvance: sc.autoAdvance ?? true,
   bufferingPolicy: sc.bufferingPolicy ?? "keep",
+  showNowPlaying: sc.showNowPlaying ?? null,
 });
 
 /** The fields that differ from the screen, as `settings.update` wants them, or an error to show. */
@@ -45,6 +48,8 @@ export function settingsChanges(screen: ScreenInfo, d: Draft): { changes: Record
   if (d.showDevices !== screen.showDevices) c.showDevices = d.showDevices;
   if (d.autoAdvance !== (screen.autoAdvance ?? true)) c.autoAdvance = d.autoAdvance;
   if (d.bufferingPolicy !== (screen.bufferingPolicy ?? "keep")) c.bufferingPolicy = d.bufferingPolicy;
+  if (d.showNowPlaying !== null && screen.showNowPlaying !== undefined && d.showNowPlaying !== screen.showNowPlaying)
+    c.showNowPlaying = d.showNowPlaying;
   return { changes: c };
 }
 
@@ -159,6 +164,12 @@ export function SettingsDialog({ session: s, onClose }: { session: ScreenSession
             <input type="checkbox" checked={draft.autoAdvance} onChange={(e) => set("autoAdvance", e.target.checked)} />
             Play the next item when one ends
           </label>
+          {draft.showNowPlaying !== null && (
+            <label className="check">
+              <input type="checkbox" checked={draft.showNowPlaying} onChange={(e) => set("showNowPlaying", e.target.checked)} />
+              Show what's playing in the lobby (public screens only)
+            </label>
+          )}
           <div className="field">
             When someone is buffering
             <label className="check">

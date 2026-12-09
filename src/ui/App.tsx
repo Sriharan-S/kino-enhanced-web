@@ -304,6 +304,7 @@ export function App() {
           playback={playback}
           onLeave={leave}
           carry={carry}
+          onRename={() => setPending({ kind: "name", then: (n) => void session.s.setName(n) })}
         />
       ) : solo && soloShown ? (
         <SoloView solo={solo} playback={playback} onLobby={() => setSoloShown(false)} onOpenFiles={openFilesAlone} />

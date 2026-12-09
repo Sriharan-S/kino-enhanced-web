@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DeviceIdentity } from "../src/core/identity";
 import { TheatreApi, TheatreError } from "../src/core/net";
-import { expectedAt } from "../src/core/protocol";
+import { expectedAt, Features } from "../src/core/protocol";
 import { ScreenSession } from "../src/core/session";
 import { DEFAULT_SETTINGS } from "../src/core/sync";
 import { SimPlayer } from "./sim";
@@ -338,6 +338,103 @@ describe.skipIf(!api)("live theatre", () => {
     } finally {
       co.dispose();
       back?.dispose();
+      host.dispose();
+    }
+  });
+
+  it("changes the display name in the screen at once, and keeps it after a reconnect (C-3.2)", { timeout: 30_000 }, async () => {
+    const { session: host, created } = await ScreenSession.create(
+      api!,
+      await identity(),
+      new SimPlayer(),
+      { name: "web rename test", visibility: "public" },
+      "Host",
+    );
+    const viewer = await ScreenSession.joinResolved(
+      api!,
+      await identity(),
+      new SimPlayer(),
+      (await api!.resolve(created.code))!,
+      "Vee",
+      null,
+    );
+    try {
+      expect(viewer.supports(Features.NameSet)).toBe(true);
+      expect(viewer.setName("  Vera ")).toBe(true);
+      await waitFor(() => host.viewers.some((v) => v.name === "Vera"));
+      await waitFor(() => host.chat.some((m) => m.kind === "system" && m.text === "Vee is now called Vera"));
+      expect(viewer.displayName).toBe("Vera");
+      viewer.simulateNetworkDrop();
+      await waitFor(() => viewer.reconnecting);
+      await waitFor(() => !viewer.reconnecting, 20_000);
+      await sleep(300);
+      expect(host.viewers.map((v) => v.name).sort()).toEqual(["Host", "Vera"]); // the reconnect's hello carries the new name
+    } finally {
+      viewer.dispose();
+      host.dispose();
+    }
+  });
+
+  it("only screen.invite holders get a new code; the others still reconnect with theirs (C-6.11)", { timeout: 40_000 }, async () => {
+    const { session: host, created } = await ScreenSession.create(
+      api!,
+      await identity(),
+      new SimPlayer(),
+      { name: "web invite test", visibility: "public" },
+      "Host",
+    );
+    const viewer = await ScreenSession.joinResolved(
+      api!,
+      await identity(),
+      new SimPlayer(),
+      (await api!.resolve(created.code))!,
+      "Viewer",
+      null,
+    );
+    try {
+      expect(host.canInvite).toBe(true);
+      expect(viewer.canInvite).toBe(false);
+      host.regenerateCode();
+      await waitFor(() => host.code !== created.code);
+      await sleep(500);
+      expect(viewer.code).toBe(created.code); // never told the new one
+      let closed = "";
+      viewer.closed.on((r) => (closed = r));
+      viewer.simulateNetworkDrop();
+      await waitFor(() => viewer.reconnecting);
+      await waitFor(() => !viewer.reconnecting, 20_000);
+      expect(closed).toBe("");
+      expect(viewer.code).toBe(created.code);
+      // Made a co-host: they get the current code.
+      host.setCoHost(viewer.self!.id, true);
+      await waitFor(() => viewer.canInvite && viewer.code === host.code);
+    } finally {
+      viewer.dispose();
+      host.dispose();
+    }
+  });
+
+  it("shows what's playing in the lobby once the host turns it on (C-4.8)", { timeout: 30_000 }, async () => {
+    const { session: host, created } = await ScreenSession.create(
+      api!,
+      await identity(),
+      new SimPlayer(),
+      { name: "web now playing test", visibility: "public" },
+      "Host",
+    );
+    const listed = async () => (await api!.lobby()).find((l) => l.code === created.code);
+    try {
+      host.load({ kind: "local", name: "Feature.mkv", duration: 600 });
+      await waitFor(() => host.currentItem !== null);
+      expect(host.screen?.showNowPlaying).toBe(false);
+      expect((await listed())?.nowPlaying).toBeNull();
+      host.updateSettings({ showNowPlaying: true });
+      await waitFor(() => host.screen?.showNowPlaying === true);
+      const end = Date.now() + 5000;
+      while ((await listed())?.nowPlaying !== "Feature.mkv" && Date.now() < end) await sleep(100);
+      expect((await listed())?.nowPlaying).toBe("Feature.mkv");
+    } finally {
+      host.closeScreen();
       host.dispose();
     }
   });

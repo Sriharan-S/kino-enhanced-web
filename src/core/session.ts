@@ -21,6 +21,8 @@ import {
   type SubMeta,
   type ViewerInfo,
   type Welcome,
+  Features,
+  Permissions,
   can,
   isTimelineAuthority,
 } from "./protocol";
@@ -123,7 +125,10 @@ export class ScreenSession {
   private lastResync = 0;
   private lastZone = "";
 
+  /** The code this session reaches the screen with (the theatre sends the current one only to screen.invite holders). */
   code = "";
+  /** Additive features of this screen's theatre (from welcome). */
+  features: string[] = [];
   joined: Welcome | null = null;
   screen: ScreenInfo | null = null;
   currentItem: Item | null = null;
@@ -179,6 +184,17 @@ export class ScreenSession {
   }
   can(permission: string) {
     return can(this.self, permission);
+  }
+  supports(feature: string) {
+    return this.features.includes(feature);
+  }
+  /** May this viewer see and share the code (C-6.11)? The same check whatever the theatre sends. */
+  get canInvite() {
+    return this.can(Permissions.ScreenInvite);
+  }
+  /** Display name, as sent in hello and name.set. */
+  get displayName() {
+    return this.name;
   }
 
   /** Creates a screen and joins it as host. */
@@ -282,6 +298,7 @@ export class ScreenSession {
         `autoAdvance=${w.screen.autoAdvance} buffering=${w.screen.bufferingPolicy}`,
     );
     this.joined = w;
+    this.features = w.features ?? [];
     this.screen = w.screen;
     this.code = w.screen.code;
     this.currentItem = w.item;
@@ -567,8 +584,21 @@ export class ScreenSession {
       showDevices: boolean;
       autoAdvance: boolean;
       bufferingPolicy: "keep" | "wait";
+      showNowPlaying: boolean;
     }>,
   ) => this.send("settings.update", s);
+
+  /**
+   * A new display name now (C-3.2), on theatres with name.set; false otherwise (it then applies from the next join).
+   * Later hellos (reconnects) carry it too.
+   */
+  setName(name: string): boolean {
+    const clean = name.replace(/\s+/g, " ").trim().slice(0, 32);
+    if (!clean || !this.supports(Features.NameSet)) return false;
+    this.name = clean;
+    this.send("name.set", { name: clean });
+    return true;
+  }
   regenerateCode = () => this.send("code.regenerate");
   createRole = (name: string, colour: string | null, permissions: string[], position?: number) =>
     this.send("roles.create", { name, colour, permissions, ...(position === undefined ? {} : { position }) });
