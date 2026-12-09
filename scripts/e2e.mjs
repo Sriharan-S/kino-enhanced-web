@@ -3,7 +3,8 @@
 //   npx wrangler dev                                 (theatre, in the main repo's theatre/)
 //   node scripts/e2e.mjs [appUrl] [theatreUrl] [screenshotDir]
 // Uses the installed Microsoft Edge (or Chrome with KINO_BROWSER=chrome); nothing is downloaded.
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
@@ -1179,6 +1180,77 @@ try {
       () => false,
     );
   check(refused, "and can't rejoin");
+
+  // Add a folder (C-13.2): its top-level videos in natural order; subfolders and other files are left out.
+  await host.getByRole("tab", { name: /^Playlist/ }).click();
+  const folder = mkdtempSync(join(tmpdir(), "kino-e2e-"));
+  try {
+    const top = join(folder, "Season 1");
+    mkdirSync(join(top, "Extras"), { recursive: true });
+    for (const n of ["10 Ten.webm", "2 Two.webm", "1 One.webm", "Extras/Inner.webm"]) writeFileSync(join(top, n), video);
+    writeFileSync(join(top, "notes.txt"), "not a video");
+    const before = await host.locator(".side .list-item .name").allTextContents();
+    const [fc] = await Promise.all([host.waitForEvent("filechooser"), host.getByRole("button", { name: "＋ Folder" }).click()]);
+    await fc.setFiles(top);
+    await host.waitForFunction((n) => document.querySelectorAll(".side .list-item").length >= n + 3, before.length, { timeout: 15_000 });
+    await sleep(500);
+    const added = (await host.locator(".side .list-item .name").allTextContents()).slice(before.length).map((t) => t.replace(/^▶ /, ""));
+    check(
+      added.join(",") === "1 One.webm,2 Two.webm,10 Ten.webm",
+      `＋ Folder adds the folder's top-level videos in natural order (${added.join(", ")})`,
+    );
+
+    // Drag and drop (C-13.7): "10 Ten" dragged onto "1 One" takes its place.
+    const rowOf = (name) => host.locator(".side .list-item", { hasText: name });
+    await rowOf("10 Ten.webm").dragTo(rowOf("1 One.webm"));
+    const dragged = await host
+      .waitForFunction(
+        () => {
+          const names = [...document.querySelectorAll(".side .list-item .name")].map((e) => e.textContent.replace(/^▶ /, ""));
+          return names.indexOf("10 Ten.webm") === names.indexOf("1 One.webm") - 1;
+        },
+        null,
+        { timeout: 10_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    check(dragged, "dragging a playlist row onto another moves it there");
+
+    // Open now… (C-13.10): one file plays at once, placed after the current item.
+    const currentBefore = (await host.locator(".side .list-item.current .name").textContent()).replace(/^▶ /, "");
+    const [oc] = await Promise.all([host.waitForEvent("filechooser"), host.getByRole("button", { name: "Open now…" }).click()]);
+    await oc.setFiles({ name: "Opened Now.webm", mimeType: "video/webm", buffer: video });
+    const openedNow = await host
+      .waitForFunction(() => document.querySelector(".side .list-item.current")?.textContent?.includes("Opened Now.webm"), null, {
+        timeout: 15_000,
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    const order = (await host.locator(".side .list-item .name").allTextContents()).map((t) => t.replace(/^▶ /, ""));
+    check(
+      openedNow && order.indexOf("Opened Now.webm") === order.indexOf(currentBefore) + 1,
+      `Open now… plays a file at once, right after the item that was playing (${order.join(", ")})`,
+    );
+    // And a link, from the link dialog.
+    await host.getByRole("button", { name: "＋ Link" }).click();
+    await host.getByPlaceholder("https://…").fill(`${app}/opened-link.mp4`);
+    await host.locator(".dialog").getByRole("button", { name: "Open now", exact: true }).click();
+    const linkNow = await host
+      .waitForFunction(() => document.querySelector(".side .list-item.current")?.textContent?.includes("opened-link.mp4"), null, {
+        timeout: 15_000,
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(linkNow, "Open now in the link dialog plays the link at once");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 
   // The host closes the screen (C-5.13): it asks first; the viewer returns to the lobby with the reason.
   await host.getByRole("button", { name: "Screen settings", exact: true }).click();
