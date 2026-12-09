@@ -184,6 +184,7 @@ export class RateController {
 
 /** What the engine needs from a player. */
 export interface Playback {
+  /** Seconds, or null when nothing is loaded (NaN counts as null). */
   readonly position: number | null;
   readonly mediaDuration: number | null;
   readonly isPaused: boolean;
@@ -285,8 +286,10 @@ export class SyncEngine {
     if (this.enabled) this.status = this.step(0);
   }
 
+  /** dtSeconds is clamped to 0–1 s (a negative or non-finite one counts as 0), as the sessions already pass it. */
   tick(dtSeconds: number) {
-    if (this.enabled) this.status = this.step(dtSeconds);
+    const dt = Number.isFinite(dtSeconds) ? clamp(dtSeconds, 0, 1) : 0;
+    if (this.enabled) this.status = this.step(dt);
   }
 
   private result(zone: SyncZone, drift: number, rate = this.appliedSpeed): SyncStatus {
@@ -296,7 +299,8 @@ export class SyncEngine {
   private step(dt: number): SyncStatus {
     const a = this.anchorValue;
     const p = this.player;
-    const posOrNull = p.position;
+    const reported = p.position;
+    const posOrNull = reported !== null && Number.isFinite(reported) ? reported : null; // NaN counts as no position
     if (!a) return this.result("idle", 0);
     if (this.requireLoadedItem && a.itemId !== this.loadedItemId) {
       if (posOrNull !== null && !p.isPaused) p.setPaused(true); // don't play the previous file

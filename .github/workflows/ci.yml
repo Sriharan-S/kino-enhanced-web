@@ -22,7 +22,16 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      # The shared sync test vectors and the protocol examples live in the main repo (after lint: it isn't linted here).
+      - name: Check out the protocol folder (main repo)
+        uses: actions/checkout@v4
+        with:
+          repository: Sriharan-S/kino-enhanced
+          path: kino
+          sparse-checkout: protocol
       - run: npm test
+        env:
+          KINO_PROTOCOL_DIR: ${{ github.workspace }}/kino/protocol
       - run: npx vite build
 
   live:
