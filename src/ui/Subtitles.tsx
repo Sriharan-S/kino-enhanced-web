@@ -4,7 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import { load, store } from "../core/net";
 import { Permissions, type SubMeta } from "../core/protocol";
 import type { ScreenSession } from "../core/session";
-import { type Cue, cuesAt, parseSubtitles, type SubFormat, subFormatOf } from "../core/subs";
+import { type Cue, cuesAt, decodeSubtitles, parseSubtitles, type SubFormat, subFormatOf } from "../core/subs";
+import {
+  clampSubOffset,
+  formatSubOffset,
+  MAX_SUB_OFFSET,
+  OUTLINE_COLOURS,
+  parseSubStyle,
+  SUB_COLOURS,
+  SUB_FONTS,
+  type SubFont,
+  type SubStyle,
+  subTextCss,
+} from "../core/subStyle";
 import type { Playback } from "../core/sync";
 import { useLightDismiss } from "./common";
 import { Icon } from "./Icon";
@@ -12,37 +24,29 @@ import { Icon } from "./Icon";
 /** What a viewer shows for one item (C-17.9). */
 export type SubChoice = { kind: "off" } | { kind: "shared"; id: string } | { kind: "own"; name: string; cues: Cue[] };
 
-export interface SubStyle {
-  size: number; // % of the default
-  colour: "white" | "yellow";
-  background: boolean;
-}
+export type { SubStyle };
 
 const STYLE_KEY = "kino.subStyle";
 const OFFSET_KEY = (name: string) => `kino.subOffset.${name}`;
 
+/** The look (C-17.11), checked on read: anything unknown falls back to the default. */
 export function loadSubStyle(): SubStyle {
   try {
-    const v = JSON.parse(load(STYLE_KEY) ?? "null") as Partial<SubStyle> | null;
-    return {
-      size: Math.max(50, Math.min(250, Number(v?.size) || 100)),
-      colour: v?.colour === "yellow" ? "yellow" : "white",
-      background: !!v?.background,
-    };
+    return parseSubStyle(JSON.parse(load(STYLE_KEY) ?? "null"));
   } catch {
-    return { size: 100, colour: "white", background: false };
+    return parseSubStyle(null);
   }
 }
 
-/** The timing offset for a subtitle file, in seconds (C-17.10: per file, ±10 s, remembered on this device). */
-export const loadSubOffset = (name: string) => Math.max(-10, Math.min(10, Number(load(OFFSET_KEY(name))) || 0));
+/** The timing offset for a subtitle file, in seconds (C-17.10: per file, ±10 s in 0.1 s steps, on this device). */
+export const loadSubOffset = (name: string) => clampSubOffset(load(OFFSET_KEY(name)));
 
 /** Reads a subtitle file the viewer picked. */
 export async function readSubtitleFile(file: File): Promise<{ name: string; format: SubFormat; cues: Cue[]; bytes: Uint8Array }> {
   const format = subFormatOf(file.name);
   if (!format) throw new Error("Kino reads .srt, .vtt, .ass and .ssa subtitle files.");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const cues = parseSubtitles(new TextDecoder().decode(bytes), format);
+  const cues = parseSubtitles(decodeSubtitles(bytes), format);
   if (cues.length === 0) throw new Error(`No subtitle lines found in ${file.name}.`);
   return { name: file.name, format, cues, bytes };
 }
@@ -73,13 +77,23 @@ export function SubtitleLayer({
     return () => clearInterval(t);
   }, [cues, playback, offset]);
   if (lines.length === 0) return null;
+  const css = subTextCss(look);
+  // Position: 100 puts the lines' bottom at the layer's bottom, 0 their top at its top (Windows' sub-pos).
   return (
     <div className="subs-layer" aria-live="off">
-      <div
-        className={`subs-text${look.background ? " boxed" : ""}`}
-        style={{ fontSize: `calc(clamp(14px, 3.2vmin, 34px) * ${look.size / 100})`, color: look.colour === "yellow" ? "#ffe14d" : "#fff" }}
-      >
-        {lines.join("\n")}
+      <div className="subs-place" style={{ top: `${look.position}%`, transform: `translateY(-${look.position}%)` }}>
+        <div
+          className={`subs-text${look.background ? " boxed" : ""}`}
+          style={{
+            fontSize: `calc(clamp(14px, 3.2vmin, 34px) * ${css.fontScale})`,
+            fontFamily: css.fontFamily,
+            color: css.color,
+            textShadow: css.textShadow,
+            background: css.background,
+          }}
+        >
+          {lines.join("\n")}
+        </div>
       </div>
     </div>
   );
@@ -119,6 +133,8 @@ export function SubtitlesPanel({
   const canShare = !!s?.can(Permissions.SubtitlesShare);
   const sel = choice.kind === "shared" ? s?.subs.find((x) => x.id === choice.id) : undefined;
   const mayUnshare = (m: SubMeta | undefined) => !!m && (m.from === s?.self?.id || canShare);
+  /** The offset belongs to a subtitle file: without one chosen there is nothing to shift (C-17.10). */
+  const offsetOn = choice.kind !== "off";
 
   const pick = async (file: File) => {
     setStatus(null);
@@ -223,11 +239,42 @@ export function SubtitlesPanel({
       <p className="small muted" style={{ marginBottom: 4 }}>
         Only on this device
       </p>
-      <label className="field small">
-        Timing: {offset > 0 ? "+" : ""}
-        {offset.toFixed(1)} s (+ = later)
-        <input type="range" min={-10} max={10} step={0.1} value={offset} onChange={(e) => onOffset(Number(e.target.value))} />
-      </label>
+      <div className="field small">
+        <span>Timing: {formatSubOffset(offset)} (+ = later)</span>
+        <div className="row" style={{ gap: 4 }}>
+          <button
+            type="button"
+            className="btn icon small ghost"
+            disabled={!offsetOn || offset <= -MAX_SUB_OFFSET}
+            onClick={() => onOffset(clampSubOffset(offset - 0.1))}
+            title="0.1 s earlier"
+            aria-label="0.1 s earlier"
+          >
+            −
+          </button>
+          <input
+            type="range"
+            aria-label="Timing"
+            min={-MAX_SUB_OFFSET}
+            max={MAX_SUB_OFFSET}
+            step={0.1}
+            value={offset}
+            disabled={!offsetOn}
+            onChange={(e) => onOffset(clampSubOffset(Number(e.target.value)))}
+            style={{ flex: 1 }}
+          />
+          <button
+            type="button"
+            className="btn icon small ghost"
+            disabled={!offsetOn || offset >= MAX_SUB_OFFSET}
+            onClick={() => onOffset(clampSubOffset(offset + 0.1))}
+            title="0.1 s later"
+            aria-label="0.1 s later"
+          >
+            +
+          </button>
+        </div>
+      </div>
       <label className="field small">
         Size: {look.size}%
         <input
@@ -240,19 +287,85 @@ export function SubtitlesPanel({
         />
       </label>
       <div className="row" style={{ gap: 10 }}>
-        <label className="check small">
-          <input
-            type="checkbox"
-            checked={look.colour === "yellow"}
-            onChange={(e) => onLook({ ...look, colour: e.target.checked ? "yellow" : "white" })}
-          />
-          Yellow
+        <label className="field small" style={{ flex: 1 }}>
+          Font
+          <select className="input compact" value={look.font} onChange={(e) => onLook({ ...look, font: e.target.value as SubFont })}>
+            {SUB_FONTS.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
         </label>
+        <label className="field small" style={{ flex: 1 }}>
+          Colour
+          <select className="input compact" value={look.colour} onChange={(e) => onLook({ ...look, colour: e.target.value })}>
+            {SUB_COLOURS.map(([label, hex]) => (
+              <option key={hex} value={hex}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="row" style={{ gap: 10 }}>
+        <label className="field small" style={{ flex: 1 }}>
+          Outline: {look.outline}
+          <input
+            type="range"
+            min={0}
+            max={8}
+            step={0.5}
+            value={look.outline}
+            disabled={look.background}
+            onChange={(e) => onLook({ ...look, outline: Number(e.target.value) })}
+          />
+        </label>
+        <label className="field small" style={{ flex: 1 }}>
+          Outline colour
+          <select
+            className="input compact"
+            value={look.outlineColour}
+            disabled={look.background}
+            onChange={(e) => onLook({ ...look, outlineColour: e.target.value })}
+          >
+            {OUTLINE_COLOURS.map(([label, hex]) => (
+              <option key={hex} value={hex}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="row" style={{ gap: 10 }}>
         <label className="check small">
           <input type="checkbox" checked={look.background} onChange={(e) => onLook({ ...look, background: e.target.checked })} />
           Background box
         </label>
+        <label className="field small" style={{ flex: 1 }}>
+          Box opacity: {Math.round(look.boxOpacity * 100)}%
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={Math.round(look.boxOpacity * 100)}
+            disabled={!look.background}
+            onChange={(e) => onLook({ ...look, boxOpacity: Number(e.target.value) / 100 })}
+          />
+        </label>
       </div>
+      <label className="field small">
+        Position: {look.position} (100 = bottom)
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={look.position}
+          onChange={(e) => onLook({ ...look, position: Number(e.target.value) })}
+        />
+      </label>
     </div>
   );
 }
@@ -262,5 +375,6 @@ export function saveSubStyle(look: SubStyle) {
 }
 
 export function saveSubOffset(name: string, seconds: number) {
-  store(OFFSET_KEY(name), seconds === 0 ? null : String(seconds));
+  const v = clampSubOffset(seconds);
+  store(OFFSET_KEY(name), v === 0 ? null : String(v));
 }

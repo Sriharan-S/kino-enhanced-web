@@ -1814,34 +1814,37 @@ fieldset.plain {
 }
 
 /* Subtitles (C-17): Kino draws them over the picture; above the fullscreen bars while those show. */
+/* The lines lie within this band; their position (0 top, 100 bottom) places them in it (C-17.11). */
 .subs-layer {
   position: absolute;
   left: 5%;
   right: 5%;
+  top: 5%;
   bottom: 7%;
-  display: flex;
-  justify-content: center;
   pointer-events: none;
   z-index: 3;
 }
 .stage:fullscreen:not(.idle) .subs-layer {
+  top: calc(5% + 72px);
   bottom: calc(7% + 90px);
 }
+.subs-place {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+}
+/* Colour, font, outline (text shadows) and box come from the viewer's style, inline. */
 .subs-text {
   white-space: pre-line;
   text-align: center;
   line-height: 1.25;
   font-weight: 600;
-  text-shadow:
-    0 0 3px #000,
-    0 0 3px #000,
-    1px 1px 2px #000;
 }
 .subs-text.boxed {
-  background: rgb(0 0 0 / 0.65);
   padding: 2px 10px;
   border-radius: 4px;
-  text-shadow: none;
 }
 .subs-pop {
   position: absolute;

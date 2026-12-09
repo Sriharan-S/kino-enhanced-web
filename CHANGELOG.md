@@ -6,6 +6,13 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **More subtitle settings, as in Kino for Windows:** under Subtitles you can now pick the font, the colour (white,
+  yellow, cyan, green or pink), the outline's width and colour, the background box's opacity, and the position (from
+  the top of the picture to the bottom). The timing has − and + buttons for 0.1 s steps, and is greyed out until a
+  subtitle file is chosen. Your earlier size, colour and box settings carry over.
+- **Subtitle files in older encodings:** SRT and other subtitle files that aren't UTF-8 (for example Windows-1252, or
+  UTF-16 with a byte-order mark) now show their accents and quotes correctly. Vector drawings in ASS files no longer
+  show up as numbers.
 - **Touch screens:** on a phone or tablet, a tap on the video plays or pauses for everyone (if your role allows it),
   as a click does; a double tap goes fullscreen (or back) without playing or pausing; and in fullscreen, a tap while
   the controls are hidden just brings them back. Double-tapping the video no longer zooms the page. The mouse works as

@@ -76,6 +76,7 @@ function parseAss(text: string): Cue[] {
     const body = parts
       .slice(textAt)
       .join(",")
+      .replace(/\{[^}]*\\p[1-9][^}]*\}[\s\S]*?(\{[^}]*\\p0[^}]*\}|$)/g, "") // vector drawings ({\p1} … {\p0}): no text
       .replace(/\{[^}]*\}/g, "") // override tags
       .replace(/\\N/gi, "\n")
       .replace(/\\h/g, " ")
@@ -83,6 +84,20 @@ function parseAss(text: string): Cue[] {
     if (Number.isFinite(start) && Number.isFinite(end) && end > start && body) cues.push({ start, end, text: body });
   }
   return cues;
+}
+
+/**
+ * A subtitle file's bytes as text: UTF-8 or UTF-16 by their byte-order mark, else UTF-8 when the bytes are valid UTF-8,
+ * else Windows-1252 (older SRT files from Western Europe and America). Other code pages come out wrong.
+ */
+export function decodeSubtitles(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes.subarray(2));
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes.subarray(2));
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes); // a UTF-8 BOM is dropped by the decoder
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
 }
 
 /** Reads a subtitle file. Cues come out sorted by start time. */

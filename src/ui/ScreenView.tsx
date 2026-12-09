@@ -29,7 +29,7 @@ import { bindMediaSession } from "./mediaSession";
 import { MAX_FLOATING_REACTIONS, REACTION_MS } from "../core/chat";
 import { focusKind, resolveShortcut, VOLUME_STEP } from "../core/shortcuts";
 import { StatusReporter } from "../core/sync";
-import { parseSubtitles, type Cue, type SubFormat } from "../core/subs";
+import { decodeSubtitles, parseSubtitles, type Cue, type SubFormat } from "../core/subs";
 import { loadSubOffset, loadSubStyle, saveSubOffset, saveSubStyle, type SubChoice, SubtitleLayer, SubtitlesPanel } from "./Subtitles";
 import {
   ASPECTS,
@@ -354,7 +354,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
         // SSA is read as ASS (the same layout; Windows shares .ssa files as "ssa").
         const format: SubFormat =
           meta.format === "ssa" ? "ass" : ((["srt", "vtt", "ass"].includes(meta.format) ? meta.format : "srt") as SubFormat);
-        setSharedCues((all) => ({ ...all, [sharedId]: parseSubtitles(new TextDecoder().decode(bytes), format) }));
+        setSharedCues((all) => ({ ...all, [sharedId]: parseSubtitles(decodeSubtitles(bytes), format) }));
       })
       .catch((e: Error) => toast(`Couldn't load the subtitles: ${e.message}`));
     return () => {
