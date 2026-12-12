@@ -5,12 +5,14 @@ import { type FileInspection, inspectFile, thisBrowser } from "../core/formats";
 import { SAVE_EVERY_MS, savePosition } from "../core/resume";
 import { type SoloSource, soloKey, soloResume, soloTitle } from "../core/solo";
 import type { SubChoice } from "../core/subChoice";
-import { fileProblem, linkProblem, probeLink } from "./controller";
+import { fileProblem, linkProblem } from "./controller";
+import { dropCors, openLink, type PreparedLink, prepareLink, probeLink } from "./links";
 import { forceRemux, type LocalFeed, openLocal } from "./remux";
 import type { PlaybackSwitch } from "./switch";
 
 export class SoloPlayer {
-  readonly title: string;
+  /** The file's name; a link's is the end of its path until its server names the file. */
+  title: string;
   /** Resume and picture settings key; a file's is known once its length is. */
   key: string | null;
   /** Why it can't play here, if it can't. */
@@ -67,9 +69,18 @@ export class SoloPlayer {
     diag.add("media", `alone: open ${this.source.kind}`);
     this.timer = setInterval(this.save, SAVE_EVERY_MS);
     if (this.source.kind === "url") {
-      v.src = this.source.url;
-      v.load();
-      p.html5.setPaused(false);
+      // The server is asked first: the file's name, CORS, and what it holds (an MKV may be rewrapped): links.ts.
+      const url = this.source.url;
+      void prepareLink(url).then((prepared) => {
+        if (this.disposed) return;
+        this.link = prepared;
+        this.title = prepared.name;
+        if (prepared.inspection) this.inspection = prepared.inspection;
+        if (prepared.inspection?.problem) this.formatProblem = prepared.inspection.problem;
+        this.loadLink();
+        p.html5.setPaused(false);
+        this.onChange();
+      });
       return;
     }
     // A file is read first (a few KB): an MKV this browser can't open is rewrapped as MP4 (C-15.4).
@@ -88,6 +99,17 @@ export class SoloPlayer {
       }
       this.onChange();
     });
+  }
+
+  /** The link, asked about and read (null until then). */
+  private link: PreparedLink | null = null;
+
+  private loadLink() {
+    if (this.source.kind !== "url") return;
+    this.feed?.dispose();
+    this.feed = openLink(this.source.url, this.video, this.link);
+    this.video.src = this.feed.url;
+    this.video.load();
   }
 
   /** The resume notice to show, once. */
@@ -164,8 +186,15 @@ export class SoloPlayer {
     diag.add("media", `alone: error code=${code} ${v.error?.message ?? ""}`);
     if (this.source.kind === "file") this.error = this.formatProblem ?? fileProblem(code);
     else {
-      this.error = linkProblem(code);
       const url = this.source.url;
+      // Loaded in CORS mode and refused after all: once more, the old way.
+      if (v.crossOrigin !== null && dropCors(url)) {
+        diag.add("media", "alone: CORS load failed, loading it plainly");
+        this.loadLink();
+        this.playback.html5.setPaused(false);
+        return;
+      }
+      this.error = linkProblem(code);
       void probeLink(url).then((reason) => {
         if (!reason || this.disposed) return;
         this.error = reason;

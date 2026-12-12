@@ -1,6 +1,7 @@
 // Kino for the web: the built app from static assets (free, unlimited requests), plus a small Worker script for /api/*
 // only: GIF search, with Kino's GIPHY key as the secret GIPHY_API_KEY (Workers & Pages → kino-web → Settings →
-// Variables and Secrets; never in this file). Deployed by Cloudflare Workers Builds on every push to main.
+// Variables and Secrets; never in this file), and a direct link's file name (/api/link, from its server's headers).
+// Deployed by Cloudflare Workers Builds on every push to main.
 {
   "name": "kino-web",
   "main": "worker/index.ts",

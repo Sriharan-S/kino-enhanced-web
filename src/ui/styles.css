@@ -911,7 +911,8 @@ button.link:hover {
   transform: none;
   max-width: 100%;
 }
-/* Bottom right of the video: notices, then chat pop-ups (C-18.8). */
+/* Bottom right of the video: notices, and under them the chat pop-ups (C-18.8), newest at the bottom; one grid, so they
+   never overlap. */
 .corner-stack {
   position: absolute;
   right: 16px;
@@ -979,16 +980,14 @@ button.link:hover {
 }
 .stage:fullscreen .video-box .banner,
 .stage:fullscreen .video-box .bottom-banners,
-.stage:fullscreen .video-box .corner-stack,
-.stage:fullscreen .video-box .chat-pops {
+.stage:fullscreen .video-box .corner-stack {
   transition: translate var(--md-sys-motion-expressive-default-effects);
 }
 .stage:fullscreen:not(.idle) .video-box .banner:not(.bottom) {
   translate: 0 64px;
 }
 .stage:fullscreen:not(.idle) .video-box .bottom-banners,
-.stage:fullscreen:not(.idle) .video-box .corner-stack,
-.stage:fullscreen:not(.idle) .video-box .chat-pops {
+.stage:fullscreen:not(.idle) .video-box .corner-stack {
   translate: 0 -120px;
 }
 .stage:fullscreen .video-box .float-reaction {
@@ -1925,17 +1924,14 @@ button.link {
   gap: 10px;
 }
 
-/* ---- Chat pop-ups over the video (C-18.8): bottom left, the owner's design (2026-12-08), no gradients ---- */
+/* ---- Chat pop-ups over the video (C-18.8): the owner's design (2026-12-08), bottom right since 2026-12-12 (in the
+   corner stack, under the notices), no gradients ---- */
 
 .chat-pops {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
-  z-index: 7;
   display: grid;
-  justify-items: start;
+  justify-items: end;
   gap: 6px;
-  max-width: min(320px, 80%);
+  max-width: 320px;
 }
 .chat-pop {
   position: relative;
@@ -2064,9 +2060,58 @@ button.link {
     translate: 8px 0;
   }
 }
+/* In fullscreen only, a new bubble asks for attention: a 2 px outline in the sender's colour for its whole life, and
+   just outside it a 3 px ring in that colour at 45 % that pulses (0 → 1 → 0.35, twice, 1.6 s) and fades out. Flat
+   colours: no blur, no gradient. */
+.stage:fullscreen .chat-pop {
+  outline: 2px solid var(--who);
+  outline-offset: 0;
+}
+.stage:fullscreen .chat-pop::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 18px;
+  box-shadow: 0 0 0 3px var(--who-ring);
+  pointer-events: none;
+  opacity: 0;
+  animation: pop-ring 1.9s linear forwards;
+}
+@keyframes pop-ring {
+  0% {
+    opacity: 0;
+  }
+  21% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 0.35;
+  }
+  63% {
+    opacity: 1;
+  }
+  84% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Without motion: the ring shows for 1.6 s, then hides. */
+@keyframes pop-ring-still {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-pop {
     animation: none;
+  }
+  .stage:fullscreen .chat-pop::after {
+    animation: pop-ring-still 1.6s steps(1, end) forwards;
   }
 }
 

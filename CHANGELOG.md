@@ -6,6 +6,17 @@ About (lobby footer) and in `/version.json`.
 
 ## Unreleased
 
+- **Google Drive and similar links:** a direct link whose server allows other sites to read it (Google Drive's
+  download links, for example) now plays: Kino loads it the way those servers allow, where before the browser blocked
+  it. Such a link to an MKV file is rewrapped in Firefox and Safari as a local MKV is, and Kino names a codec it can't
+  play (Dolby Digital sound, for example, plays without sound and Kino says so). A link that answers "HEAD" with an
+  empty web page, as Drive does, is no longer taken for a web page.
+- **Link names:** a link added to the playlist (with Add or Open now), or played alone, is named after the file its
+  server names, so a Drive link shows the film's file name instead of "download". Without one, the end of the link's
+  address is used, then the site's name. Played alone, the top bar shows the name instead of the whole link.
+- **Chat pop-ups at the bottom right:** others' messages now pop up at the bottom right of the video, under any
+  notices in the same corner (before, the bottom left). In fullscreen a new pop-up has an outline in the sender's
+  colour and a ring that pulses twice, so it is noticed; with reduced motion the ring just shows briefly.
 - **Chapter marks:** the seek bar shows a small mark at each chapter of a file that has chapters (MKV files, and MP4
   files with chapters as most tools write them), and hovering over the bar shows the chapter's name next to the time,
   as in Kino for Windows.

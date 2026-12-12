@@ -1,5 +1,6 @@
 // Watching alone (spec §13.7, roadmap C-13.22): a file or link played on this device without joining a screen, with
 // the local options and resume. Port of the solo path of the Windows app (MainWindow.xaml.cs, OpenMedia).
+import { linkFallbackName } from "./link";
 import { isMediaFile, naturalCompare, youTubeId } from "./media";
 import { END_MARGIN_S, type KeyValue, resumePosition } from "./resume";
 import type { Shortcut } from "./shortcuts";
@@ -8,9 +9,12 @@ import { matchesVideo, subFormatOf } from "./subs";
 /** What plays alone: a file from this device, or a direct link. */
 export type SoloSource = { kind: "file"; file: File } | { kind: "url"; url: string };
 
-/** The top bar's title: the file name, or the whole link (as on Windows). */
+/**
+ * The top bar's title: the file name, or for a link the end of its path (else its host) until its server names the
+ * file (`/api/link`, spec §13.4).
+ */
 export function soloTitle(src: SoloSource): string {
-  return src.kind === "file" ? src.file.name : src.url;
+  return src.kind === "file" ? src.file.name : linkFallbackName(src.url);
 }
 
 /**

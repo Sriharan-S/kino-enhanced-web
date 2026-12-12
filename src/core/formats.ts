@@ -392,15 +392,19 @@ export interface FileInspection {
  * A local file, read: what can't play, and for Matroska its header and whether Kino rewraps it as MP4. `force`
  * rewraps any Matroska file it can (for tests).
  */
-export async function inspectFile(file: File, browser: Browser = thisBrowser(), force = false): Promise<FileInspection> {
+export function inspectFile(file: File, browser: Browser = thisBrowser(), force = false): Promise<FileInspection> {
+  return inspectMedia(readerFor(file), file.size, browser, force);
+}
+
+/** The same for any reader: a file, or a direct link read in byte ranges (C-15.4). Never throws. */
+export async function inspectMedia(read: ReadAt, size: number, browser: Browser = thisBrowser(), force = false): Promise<FileInspection> {
   try {
-    const read = readerFor(file);
-    const info = await probeMedia(read, file.size);
+    const info = await probeMedia(read, size);
     let header: MkvHeader | null = null;
     let plan: RemuxPlan | null = null;
     if (info.container === "mkv" || info.container === "webm") {
       try {
-        header = await readMkvHeader(read, file.size);
+        header = await readMkvHeader(read, size);
         plan = planRemux(header, browser, { force });
       } catch {
         // a broken header: the browser has its go

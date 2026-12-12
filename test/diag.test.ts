@@ -38,8 +38,12 @@ describe("diagnostics log", () => {
 });
 
 describe("why a link didn't play", () => {
-  it("says nothing when the server doesn't do HEAD (405, 501)", async () => {
-    const answer = (status: number) => (async () => new Response(null, { status })) as unknown as typeof fetch;
+  it("asks with a ranged GET when the server doesn't do HEAD (405, 501), and says nothing when that is fine", async () => {
+    const answer = (headStatus: number) =>
+      (async (_url: string, init?: RequestInit) =>
+        init?.method === "HEAD"
+          ? new Response(null, { status: headStatus })
+          : new Response(new Uint8Array(16), { status: 206, headers: { "content-type": "video/mp4" } })) as unknown as typeof fetch;
     expect(await probeLink("https://x.test/a.mp4", answer(405))).toBeNull();
     expect(await probeLink("https://x.test/a.mp4", answer(501))).toBeNull();
   });

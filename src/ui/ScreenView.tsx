@@ -13,9 +13,11 @@ import {
 import { load, store, type TheatreEntry } from "../core/net";
 import { type ChatMessage, expectedAt, Features, type Item, Permissions, type ServerError } from "../core/protocol";
 import { isGifLink } from "../core/chat";
-import { chatColor, chatInitial } from "../core/chatColors";
+import { chatColor, chatInitial, withAlpha } from "../core/chatColors";
 import type { ScreenSession } from "../core/session";
 import { MediaController } from "../player/controller";
+import { corsFor, prepareLink } from "../player/links";
+import { linkFallbackName } from "../core/link";
 import type { PlaybackSwitch } from "../player/switch";
 import { useLightDismiss, clockTime, Dialog, describeError, formatTime, useSubscribe } from "./common";
 import { Icon } from "./Icon";
@@ -523,12 +525,20 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
     input.click();
   };
 
-  /** One link, either added at the end or opened now; its length is probed first so it can auto-advance (C-14.3). */
+  /**
+   * One link, either added at the end or opened now. A direct link's server is asked first: the file's name (via
+   * /api/link), whether it allows this page (CORS), and its length, so it can auto-advance (C-14.3).
+   */
   const addLink = async (it: { kind: "url" | "youtube"; name: string; duration: null; url: string }, now: boolean) => {
     setLinkOpen(false);
-    const duration = it.kind === "url" ? await probeLinkDuration(it.url) : null;
-    const name = it.kind === "youtube" ? await youTubeTitle(it.url, it.name) : it.name;
-    const item = { ...it, name, duration };
+    let item: typeof it | (Omit<typeof it, "duration"> & { duration: number | null });
+    if (it.kind === "youtube") item = { ...it, name: await youTubeTitle(it.url, it.name) };
+    else {
+      const p = await prepareLink(it.url);
+      const fromHeader = p.inspection?.header?.duration;
+      const duration = fromHeader ? Math.round(fromHeader * 1000) / 1000 : await probeLinkDuration(it.url, corsFor(it.url, p.facts));
+      item = { ...it, name: p.name, duration };
+    }
     if (now || !s.currentItem) s.load(item);
     else s.addToPlaylist([item]);
   };
@@ -740,7 +750,7 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
               </div>
             ))}
           </div>
-          {/* Bottom right: notices. Bottom left: others' chat messages and GIFs (C-18.8). */}
+          {/* Bottom right: notices, and under them others' chat messages and GIFs (C-18.8), never overlapping. */}
           <div className="corner-stack">
             <div className="toast-stack">
               {toasts.map((t) => (
@@ -749,16 +759,16 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
                 </div>
               ))}
             </div>
+            <ChatPops
+              session={s}
+              popsRef={popsRef}
+              pops={pops.filter((m) => !s.quiet.silenced(m.from))}
+              onOpen={() => {
+                setPops([]);
+                showTab("chat");
+              }}
+            />
           </div>
-          <ChatPops
-            session={s}
-            popsRef={popsRef}
-            pops={pops.filter((m) => !s.quiet.silenced(m.from))}
-            onOpen={() => {
-              setPops([]);
-              showTab("chat");
-            }}
-          />
         </div>
 
         {subsOpen && item && item.kind !== "youtube" && (
@@ -1285,9 +1295,10 @@ function OffsetControl({
 }
 
 /**
- * Others' messages and GIFs over the video, bottom left (C-18.8; the owner's design, 2026-12-08, the same on every
- * client). Each bubble: the person's initial in their colour, then their name (in that colour) over the message, or
- * over the GIF. A click opens the chat. The mute icon shows only while the pointer is near the bubbles (`.near`, set
+ * Others' messages and GIFs over the video, bottom right under the notices (C-18.8; the owner's design, 2026-12-08,
+ * moved to the right 2026-12-12, the same on every client). Each bubble: the person's initial in their colour, then
+ * their name (in that colour) over the message, or over the GIF; in fullscreen a 2 px outline in their colour and a
+ * ring that pulses as it arrives (`--who-ring`: the colour at 45 %). A click opens the chat. The mute icon shows only while the pointer is near the bubbles (`.near`, set
  * by the video box from the pointer's position, so the area around them still takes the video's clicks).
  */
 function ChatPops({
@@ -1309,7 +1320,11 @@ function ChatPops({
         const color = chatColor(m.from);
         const said = gif ? `${m.name} sent a GIF` : `${m.name}: ${m.kind === "gif" ? "sent a GIF" : m.text}`;
         return (
-          <div key={m.id} className={`chat-pop${gif ? " gif" : ""}`} style={{ "--who": color } as React.CSSProperties}>
+          <div
+            key={m.id}
+            className={`chat-pop${gif ? " gif" : ""}`}
+            style={{ "--who": color, "--who-ring": withAlpha(color, 0.45) } as React.CSSProperties}
+          >
             <button className="chat-pop-body" onClick={onOpen} title="Open the chat" aria-label={`${said}. Open the chat`}>
               <span className="chat-pop-avatar" aria-hidden="true">
                 {chatInitial(m.name)}
@@ -1862,9 +1877,8 @@ function LinkDialog({
     if (!ok) return;
     if (yt) onAdd({ kind: "youtube", name: `YouTube video ${yt}`, duration: null, url: youTubeWatchUrl(yt) }, now);
     else {
-      const u = new URL(url.trim());
-      const name = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() ?? u.hostname);
-      onAdd({ kind: "url", name: name.slice(0, 200) || u.hostname, duration: null, url: u.toString() }, now);
+      const u = new URL(url.trim()).toString();
+      onAdd({ kind: "url", name: linkFallbackName(u), duration: null, url: u }, now); // named from its server on the way
     }
   };
   return (

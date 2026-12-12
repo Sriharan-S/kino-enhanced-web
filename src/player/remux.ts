@@ -253,6 +253,7 @@ export interface LocalFeed {
 }
 
 export function openLocal(file: File, video: HTMLVideoElement, inspection: FileInspection | null | undefined): LocalFeed {
+  video.removeAttribute("crossorigin"); // a link before may have set it (links.ts)
   if (inspection?.plan && inspection.header) {
     try {
       const r = new MkvRemux(readerFor(file), inspection.header, inspection.plan, video);

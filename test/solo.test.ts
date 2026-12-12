@@ -25,7 +25,8 @@ const memory = (entries: Record<string, { pos: number; at: number }>): KeyValue 
 describe("watching alone", () => {
   it("titles a file by its name and a link by the whole address, as on Windows", () => {
     expect(soloTitle({ kind: "file", file: file("Film (2020).mkv") })).toBe("Film (2020).mkv");
-    expect(soloTitle({ kind: "url", url: "https://example.com/v/clip.mp4?t=1" })).toBe("https://example.com/v/clip.mp4?t=1");
+    expect(soloTitle({ kind: "url", url: "https://example.com/v/clip%20one.mp4?t=1" })).toBe("clip one.mp4");
+    expect(soloTitle({ kind: "url", url: "https://example.com/?t=1" })).toBe("example.com");
   });
 
   it("keeps positions under the same key as a screen item, so a file resumes either way", () => {

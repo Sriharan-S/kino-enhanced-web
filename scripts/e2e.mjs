@@ -4,6 +4,7 @@
 //   node scripts/e2e.mjs [appUrl] [theatreUrl] [screenshotDir]
 // Uses the installed Microsoft Edge (or Chrome with KINO_BROWSER=chrome); nothing is downloaded.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -26,6 +27,39 @@ const check = (ok, what) => {
     annotate(`FAIL ${what}`);
   }
 };
+
+// A stand-in for Google Drive (spec §13.4): answers HEAD with an empty web page, and GET (ranged or not) with the file,
+// its name in Content-Disposition, CORS for everyone and Cross-Origin-Resource-Policy: same-site, as Drive did when
+// measured (2026-12-12). It is on 127.0.0.1 while the app is on localhost: another site, so a plain <video> load is
+// blocked. Files by ?id=; the test's own generated media only.
+const driveFiles = new Map();
+const drive = createServer((req, res) => {
+  req.on("error", () => {});
+  res.on("error", () => {});
+  const common = {
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "same-site",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "Accept-Ranges": "bytes",
+  };
+  const f = driveFiles.get(new URL(req.url, "http://drive").searchParams.get("id"));
+  if (!f) return res.writeHead(404, common).end();
+  if (req.method === "HEAD")
+    return res.writeHead(200, { ...common, "Content-Type": "text/html; charset=utf-8", "Content-Length": "0" }).end();
+  if (req.method !== "GET") return res.writeHead(405).end(); // no preflight answers: the probe must not need one
+  const total = f.bytes.length;
+  const file = { ...common, "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${f.name}"` };
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+  if (!m) return res.writeHead(200, { ...file, "Content-Length": total }).end(f.bytes);
+  const start = Number(m[1]);
+  const end = Math.min(total - 1, m[2] ? Number(m[2]) : total - 1);
+  if (start >= total) return res.writeHead(416, { ...common, "Content-Range": `bytes */${total}` }).end();
+  res
+    .writeHead(206, { ...file, "Content-Length": end - start + 1, "Content-Range": `bytes ${start}-${end}/${total}` })
+    .end(f.bytes.subarray(start, end + 1));
+});
+await new Promise((r) => drive.listen(0, "127.0.0.1", r));
+const driveLink = (id) => `http://127.0.0.1:${drive.address().port}/download?id=${id}&export=download&confirm=t`;
 
 const browser = await chromium.launch({ channel, headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 try {
@@ -502,7 +536,7 @@ try {
     .textContent({ timeout: 10_000 })
     .catch(() => null);
   check(badge === "1", `viewer's Chat tab shows 1 unread (${badge})`);
-  // With the chat out of view, it also pops up over the video, bottom left (C-18.8).
+  // With the chat out of view, it also pops up over the video, bottom right (C-18.8).
   const pop = await viewer
     .locator(".chat-pop", { hasText: "hello from the host" })
     .textContent({ timeout: 5000 })
@@ -515,10 +549,14 @@ try {
       ? { right: Math.round(box.right - p.right), bottom: Math.round(box.bottom - p.bottom), left: Math.round(p.left - box.left) }
       : null;
   });
-  check(!!corner && corner.left < 30 && corner.bottom < 30 && corner.right > 100, `it sits at the bottom left (${JSON.stringify(corner)})`);
+  check(
+    !!corner && corner.right < 30 && corner.bottom < 30 && corner.left > 100,
+    `it sits at the bottom right (${JSON.stringify(corner)})`,
+  );
   const look = await viewer.evaluate(() => {
     const p = document.querySelector(".chat-pop");
     return {
+      outline: p ? getComputedStyle(p).outlineStyle : null,
       avatar: p?.querySelector(".chat-pop-avatar")?.textContent ?? null,
       who: p?.querySelector(".chat-pop-who")?.textContent ?? null,
       sameColour:
@@ -527,8 +565,8 @@ try {
     };
   });
   check(
-    look.avatar === "H" && look.who === "Host" && look.sameColour,
-    `the bubble has the initial and the name in one colour (${JSON.stringify(look)})`,
+    look.avatar === "H" && look.who === "Host" && look.sameColour && look.outline === "none",
+    `the bubble has the initial and the name in one colour, and no outline out of fullscreen (${JSON.stringify(look)})`,
   );
   // The mute icon shows only while the pointer is near the bubbles.
   const popBox = await viewer.locator(".chat-pop").first().boundingBox();
@@ -537,13 +575,13 @@ try {
   await viewer.mouse.move(vbox.x + vbox.width - 20, vbox.y + 20);
   await sleep(300);
   const far = await muteOpacity();
-  await viewer.mouse.move(popBox.x + popBox.width + 20, popBox.y + popBox.height / 2);
+  await viewer.mouse.move(popBox.x - 20, popBox.y + popBox.height / 2);
   await sleep(300);
   const near = await muteOpacity();
   if (shots)
     await viewer.screenshot({
       path: join(shots, "e2e-popup.png"),
-      clip: { x: vbox.x, y: vbox.y + vbox.height - 160, width: 520, height: 160 },
+      clip: { x: vbox.x + vbox.width - 520, y: vbox.y + vbox.height - 160, width: 520, height: 160 },
     });
   check(far === "0" && near === "1", `the mute icon shows only near the pop-ups (far ${far}, near ${near})`);
   // A click on the bubble opens the chat.
@@ -570,6 +608,52 @@ try {
   check(history > 0, "a late joiner sees messages from before they joined (history)");
   const systemCount = await host.locator(".msg.system").count();
   check(systemCount > 0, `system messages are shown (${systemCount})`);
+
+  // In fullscreen a new pop-up has a 2 px outline in the sender's colour, and a 3 px ring that pulses, then goes
+  // (C-18.8). The Chat tab is open, but in fullscreen it isn't in view.
+  await viewer.evaluate(() => document.activeElement?.blur());
+  await viewer.locator("body").press("f");
+  await sleep(500);
+  if (await viewer.evaluate(() => !!document.fullscreenElement)) {
+    await host.getByLabel("Chat message").fill("hello in fullscreen");
+    await host.getByLabel("Chat message").press("Enter");
+    await viewer
+      .locator(".chat-pop", { hasText: "hello in fullscreen" })
+      .waitFor({ timeout: 10_000 })
+      .catch(() => {});
+    const ringNow = () =>
+      viewer.evaluate(() => {
+        const p = [...document.querySelectorAll(".chat-pop")].find((x) => x.textContent.includes("hello in fullscreen"));
+        if (!p) return null;
+        const cs = getComputedStyle(p);
+        const ring = getComputedStyle(p, "::after");
+        const box = document.querySelector(".video-box").getBoundingClientRect();
+        return {
+          outline: `${cs.outlineWidth} ${cs.outlineStyle}`,
+          inColour: cs.outlineColor === getComputedStyle(p.querySelector(".chat-pop-avatar")).backgroundColor,
+          ring: ring.boxShadow,
+          opacity: Number(ring.opacity),
+          right: Math.round(box.right - p.getBoundingClientRect().right),
+        };
+      });
+    await sleep(300);
+    const early = await ringNow();
+    await sleep(2200);
+    const later = await ringNow();
+    check(
+      !!early &&
+        early.outline === "2px solid" &&
+        early.inColour &&
+        /0px 0px 0px 3px/.test(early.ring) &&
+        early.opacity > 0 &&
+        early.right < 30 &&
+        later?.opacity === 0 &&
+        later.outline === "2px solid",
+      `in fullscreen a new pop-up has the sender's outline and a ring that pulses, then goes (${JSON.stringify(early)} → ${later?.opacity})`,
+    );
+    await viewer.evaluate(() => document.exitFullscreen());
+    await sleep(500);
+  } else console.log("     (skipped the fullscreen pop-up: this browser didn't enter fullscreen)");
 
   // A pasted GIF link is sent as a GIF, without a GIPHY key (C-18.5).
   await viewer.getByLabel("Chat message").fill("https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif");
@@ -702,6 +786,60 @@ try {
   check(refusedText, 'a refused link says "The link answered 404…"');
   await badRow.getByTitle("Remove").click();
   await badRow.waitFor({ state: "detached" });
+
+  // A Google-Drive-like link (spec §13.4): named from its server's Content-Disposition (through /api/link), and loaded
+  // in CORS mode, which Cross-Origin-Resource-Policy: same-site doesn't block (a plain load is: the control).
+  driveFiles.set("clip", { bytes: video, name: "Fake Drive Clip.webm" });
+  const plainBlocked = await host.evaluate(
+    (u) =>
+      new Promise((r) => {
+        const v = document.createElement("video");
+        v.muted = true;
+        v.preload = "metadata";
+        v.onloadedmetadata = () => r("loaded");
+        v.onerror = () => r("blocked");
+        setTimeout(() => r("timeout"), 8000);
+        v.src = u;
+      }),
+    driveLink("clip"),
+  );
+  check(plainBlocked === "blocked", `control: a plain cross-site <video> load of the Drive-like link is blocked (${plainBlocked})`);
+  await host.getByRole("button", { name: "＋ Link" }).click();
+  await host.getByPlaceholder("https://…").fill(driveLink("clip"));
+  await host.locator(".dialog .actions .primary").click();
+  const driveRow = host.locator(".side .list-item", { hasText: "Fake Drive Clip.webm" });
+  const driveNamed = await driveRow.waitFor({ timeout: 20_000 }).then(
+    () => true,
+    () => false,
+  );
+  const driveRows = (await host.locator(".side .list-item .name").allTextContents()).join(" | ");
+  check(driveNamed, `a link is named from its server's Content-Disposition, not "download" (${driveRows})`);
+  if (driveNamed) {
+    await driveRow.getByTitle("Play now").click();
+    const driveLoaded = await host
+      .waitForFunction(
+        (u) => {
+          const v = document.querySelector("video");
+          return v && v.currentSrc === u && v.readyState >= 1 && !v.error ? { cross: v.crossOrigin, d: v.duration } : false;
+        },
+        driveLink("clip"),
+        { timeout: 20_000 },
+      )
+      .then(
+        (h) => h.jsonValue(),
+        () => null,
+      );
+    check(
+      driveLoaded?.cross === "anonymous" && Math.abs(driveLoaded.d - 90) < 1,
+      `and it loads in CORS mode despite CORP same-site (${JSON.stringify(driveLoaded)})`,
+    );
+  }
+  // Remove it, however it was named.
+  const driveAny = host.locator(".side .list-item", { hasText: /Fake Drive Clip\.webm|download/ });
+  for (let n = await driveAny.count(); n > 0; n--) {
+    await driveAny.first().getByTitle("Remove").click();
+    await sleep(500);
+  }
   const clipRow = host.locator(".side .list-item", { hasText: "Test Clip" });
   if (!(await clipRow.evaluate((e) => e.classList.contains("current")))) await clipRow.getByTitle("Play now").click();
   await host.waitForFunction(() => document.querySelector(".side .list-item.current")?.textContent?.includes("Test Clip"), null, {
@@ -1388,6 +1526,35 @@ try {
   check(true, "and it is loaded as this viewer's copy");
   await solo.getByRole("button", { name: "Leave", exact: true }).click();
 
+  // The Drive-like link alone: its server's file name on the top bar (not the link), and it plays in CORS mode.
+  await solo.getByRole("button", { name: "Play a link" }).click();
+  await solo.getByRole("textbox", { name: "Link", exact: true }).fill(driveLink("clip"));
+  await solo.locator(".dialog").getByRole("button", { name: "Play", exact: true }).click();
+  const soloLinkTitle = await solo
+    .locator(".alone .topbar .title", { hasText: "Fake Drive Clip.webm" })
+    .waitFor({ timeout: 20_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  const soloLinkPlays = await solo
+    .waitForFunction(
+      () => {
+        const v = document.querySelector("video");
+        return v && v.currentTime > 1 && !v.paused ? v.crossOrigin : false;
+      },
+      null,
+      { timeout: 20_000 },
+    )
+    .then(
+      (h) => h.jsonValue(),
+      () => null,
+    );
+  check(
+    soloLinkTitle && soloLinkPlays === "anonymous",
+    `alone: a Drive-like link is named from its server and plays in CORS mode (${soloLinkTitle}, ${soloLinkPlays})`,
+  );
+
   // MKV rewrapped as MP4 (C-15.4) and its own subtitle track (C-17.4). The browser opens MKV itself, so the test turns
   // on the rewrap Firefox and Safari get (kino.remux); the file is H.264 + Opus from WebCodecs with a text track,
   // written by the test's Matroska writer.
@@ -1582,12 +1749,40 @@ try {
     await mkvPage.locator(".subs-pop").getByLabel("Off").check();
     await sleep(400);
     check((await mkvPage.locator(".subs-text").count()) === 0, "and Off turns it off");
+
+    // The same MKV as a Drive-like link: read in byte ranges and rewrapped too (C-15.4), named from its server.
+    driveFiles.set("mkv", { bytes: Buffer.from(mkv), name: "Remux Link.mkv" });
+    await mkvPage.getByRole("button", { name: "Lobby", exact: true }).click();
+    await mkvPage.locator(".alone-line").getByRole("button", { name: "Close", exact: true }).click();
+    await mkvPage.getByRole("button", { name: "Play a link" }).click();
+    await mkvPage.getByRole("textbox", { name: "Link", exact: true }).fill(driveLink("mkv"));
+    await mkvPage.locator(".dialog").getByRole("button", { name: "Play", exact: true }).click();
+    const linkRemux = await mkvPage
+      .waitForFunction(
+        () => {
+          const v = document.querySelector("video");
+          return v?.dataset.remux === "mp4" && v.currentTime > 1.5 && !v.paused
+            ? { t: v.currentTime, d: v.duration, w: v.videoWidth, title: document.querySelector(".alone .topbar .title")?.textContent }
+            : false;
+        },
+        null,
+        { timeout: 25_000 },
+      )
+      .then(
+        (h) => h.jsonValue(),
+        () => null,
+      );
+    check(
+      !!linkRemux && linkRemux.w === 320 && Math.abs(linkRemux.d - 10) < 0.1 && linkRemux.title === "Remux Link.mkv",
+      `an MKV link is read in byte ranges, rewrapped as MP4 and plays (${JSON.stringify(linkRemux)})`,
+    );
   }
 } catch (e) {
   annotate(`stopped: ${e?.message ?? e}`);
   throw e;
 } finally {
   await browser.close();
+  drive.close();
 }
 console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
 process.exit(failures ? 1 : 0);

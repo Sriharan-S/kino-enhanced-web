@@ -126,7 +126,7 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
     };
   }, [solo, playback, v, bump, toast]);
 
-  useEffect(() => bindSoloMediaSession(v, solo.title, (play) => playback.html5.setPaused(!play)), [v, solo, playback]);
+  useEffect(() => bindSoloMediaSession(v, solo.title, (play) => playback.html5.setPaused(!play)), [v, solo, solo.title, playback]);
   useWakeLock(playing);
 
   // Picture settings (C-16.1 to C-16.3, C-16.6), under the file's key once it is known, as in a screen.

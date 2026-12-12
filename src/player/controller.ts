@@ -23,6 +23,7 @@ import { matchesVideo, subFormatOf } from "../core/subs";
 import { DEFAULT_SETTINGS, YOUTUBE_SETTINGS } from "../core/sync";
 import { forceRemux, type LocalFeed, openLocal } from "./remux";
 import type { PlaybackSwitch } from "./switch";
+import { dropCors, openLink, type PreparedLink, prepareLink, probeLink } from "./links";
 
 export const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
@@ -48,30 +49,7 @@ export function linkProblem(code: number | null): string {
   );
 }
 
-/** Asks the server about a link (HEAD); a reason to show, or null when the browser can't read the answer. */
-export async function probeLink(url: string, fetchImpl: typeof fetch = fetch, timeoutMs = 5000): Promise<string | null> {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(url, { method: "HEAD", mode: "cors", signal: ctl.signal, referrerPolicy: "no-referrer" });
-    if (res.status === 405 || res.status === 501) return null; // the server doesn't do HEAD: that says nothing
-    if (res.status >= 400) {
-      const what =
-        res.status === 404 || res.status === 410
-          ? "the video isn't there any more"
-          : "it may be private, expired, or blocked on your network";
-      return `The link answered ${res.status}${res.statusText ? ` ${res.statusText}` : ""}: ${what}.`;
-    }
-    const type = res.headers.get("content-type") ?? "";
-    if (/^text\/html/i.test(type))
-      return "That link is a web page, not a video file. Use a direct link to the video itself (for example one ending in .mp4 or .webm).";
-    return null;
-  } catch {
-    return null; // the server doesn't let the page read its answer (CORS), or it's offline
-  } finally {
-    clearTimeout(timer);
-  }
-}
+export { probeLink } from "./links";
 
 export class MediaController {
   private candidates: LocalFile[] = [];
@@ -87,6 +65,9 @@ export class MediaController {
   /** Each file's header and rewrap plan, by file key. */
   private inspections = new Map<string, FileInspection>();
   private failed: { source: string; message: string } | null = null;
+  /** Links asked about and read before loading (links.ts), by URL; the one being asked about now. */
+  private links = new Map<string, PreparedLink>();
+  private preparing: string | null = null;
   /** The YouTube item this client has already reported as ended. */
   private endedSent: string | null = null;
   private unsubscribe: (() => void)[] = [];
@@ -252,9 +233,32 @@ export class MediaController {
         };
       }
     } else if (item.url) {
-      source = item.url;
       const url = item.url;
-      src = () => url;
+      const prepared = this.links.get(url);
+      if (!prepared) {
+        // First ask the server about it (CORS, and what it holds), then load: see links.ts.
+        s.engine.loadedItemId = null;
+        if (this.preparing === url) return; // on its way
+        this.preparing = url;
+        this.loadingItemId = item.id;
+        void prepareLink(url).then((p) => {
+          this.links.set(url, p);
+          const problem = p.inspection?.problem ?? null;
+          this.formatProblems.set(url, problem);
+          if (this.preparing !== url) return;
+          this.preparing = null;
+          if (this.loadingItemId === item.id) this.loadingItemId = null;
+          this.ensureCurrentLoaded();
+          this.onChange();
+        });
+        return;
+      }
+      source = url;
+      src = () => {
+        this.feed?.dispose();
+        this.feed = openLink(url, this.playback.video, prepared);
+        return this.feed.url;
+      };
     }
     if (source === null) {
       s.engine.loadedItemId = null;
@@ -312,6 +316,14 @@ export class MediaController {
     const code = v.error?.code ?? null;
     diag.add("media", `error code=${code} ${v.error?.message ?? ""}`);
     const link = item?.kind === "url" ? item.url : undefined;
+    // A link loaded in CORS mode that the server then refused: once more, the old way.
+    if (link && this.loadingSource === link && v.crossOrigin !== null && dropCors(link)) {
+      diag.add("media", "link: CORS load failed, loading it plainly");
+      this.loadingSource = null;
+      this.loadingItemId = null;
+      this.ensureCurrentLoaded();
+      return;
+    }
     // A file whose codec is known to be the problem says so by name (C-15.2).
     const known = !link && this.loadingSource ? this.formatProblems.get(this.loadingSource) : null;
     const message = link ? linkProblem(code) : (known ?? fileProblem(code));
@@ -412,6 +424,7 @@ export class MediaController {
 
   /** The chapters of the file mapped to this item (C-12.12); empty when none or not read yet. */
   chaptersFor(item: Item): Chapter[] {
+    if (item.kind === "url") return (item.url && this.links.get(item.url)?.inspection?.chapters) || NO_CHAPTERS;
     const f = this.mapping.get(item.id);
     return (f && this.inspections.get(f.key)?.chapters) || NO_CHAPTERS;
   }
@@ -456,17 +469,22 @@ export class MediaController {
 
   /** The current item's file can't fully play here (C-15.3), unless the viewer dismissed that. */
   get currentFormatProblem(): string | null {
+    const key = this.currentKey();
+    return key && !this.dismissedFormat.has(key) ? (this.formatProblems.get(key) ?? null) : null;
+  }
+
+  /** What the current item's format check is kept under: its file's key, or a link's URL. */
+  private currentKey(): string | null {
     const item = this.session.currentItem;
-    const f = item?.kind === "local" ? this.mapping.get(item.id) : undefined;
-    return f && !this.dismissedFormat.has(f.key) ? (this.formatProblems.get(f.key) ?? null) : null;
+    if (item?.kind === "local") return this.mapping.get(item.id)?.key ?? null;
+    return item?.kind === "url" ? (item.url ?? null) : null;
   }
 
   dismissFormatWarning() {
-    const item = this.session.currentItem;
-    const f = item?.kind === "local" ? this.mapping.get(item.id) : undefined;
+    const key = this.currentKey();
     // The warning shown: the batch one (about the files it named), or else the current file's own.
     if (this.formatWarning) for (const k of this.formatWarningKeys) this.dismissedFormat.add(k);
-    else if (f) this.dismissedFormat.add(f.key);
+    else if (key) this.dismissedFormat.add(key);
     this.formatWarning = null;
     this.formatWarningKeys = [];
     this.onChange();

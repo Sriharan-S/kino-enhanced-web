@@ -145,10 +145,13 @@ export function probeDuration(file: File, timeoutMs = 15_000): Promise<number | 
   return probeSource(url, timeoutMs).finally(() => URL.revokeObjectURL(url));
 }
 
-/** A link's duration (C-14.3): metadata only, 10 s at most; null when the browser can't tell. */
-export const probeLinkDuration = (url: string, timeoutMs = 10_000) => probeSource(url, timeoutMs);
+/**
+ * A link's duration (C-14.3): metadata only, 10 s at most; null when the browser can't tell. `cors`: its server allows
+ * this page, so it loads in CORS mode as the player will (a Cross-Origin-Resource-Policy doesn't block that).
+ */
+export const probeLinkDuration = (url: string, cors = false, timeoutMs = 10_000) => probeSource(url, timeoutMs, cors);
 
-function probeSource(url: string, timeoutMs: number): Promise<number | null> {
+function probeSource(url: string, timeoutMs: number, cors = false): Promise<number | null> {
   return new Promise((resolve) => {
     const v = document.createElement("video");
     const done = (d: number | null) => {
@@ -160,6 +163,7 @@ function probeSource(url: string, timeoutMs: number): Promise<number | null> {
     const timer = setTimeout(() => done(null), timeoutMs);
     v.preload = "metadata";
     v.muted = true;
+    if (cors) v.crossOrigin = "anonymous";
     v.onloadedmetadata = () => done(Number.isFinite(v.duration) && v.duration > 0 ? Math.round(v.duration * 1000) / 1000 : null);
     v.onerror = () => done(null);
     v.src = url;

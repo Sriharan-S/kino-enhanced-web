@@ -23,3 +23,9 @@ export function chatInitial(name: string | null | undefined): string {
   const m = /[\p{L}\p{N}]/u.exec(name ?? "");
   return m ? m[0].toLocaleUpperCase() : "?";
 }
+
+/** A palette colour ("#RRGGBB") at an opacity, as rgb(r g b / a): the pop-up's fullscreen ring (flat, no blur). */
+export function withAlpha(hex: string, alpha: number): string {
+  const n = parseInt(/^#([0-9a-f]{6})$/i.exec(hex)?.[1] ?? CHAT_PALETTE[0].slice(1), 16);
+  return `rgb(${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255} / ${alpha})`;
+}
