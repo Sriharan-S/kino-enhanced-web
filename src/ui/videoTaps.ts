@@ -1,6 +1,7 @@
 // Touch and pen taps on the picture (C-12.8), for a screen and for a file alone: pointer handlers for the picture's box
-// that feed core/taps.ts. Mouse pointers are left alone: the box's click and double-click handlers keep them, and the
-// click a browser sends after a tap is recognised (`fromTouch`) and ignored there, so a tap isn't acted on twice.
+// that feed core/taps.ts, so a double tap toggles fullscreen. Mouse pointers are left alone: the box's double-click
+// handler keeps them, and the double-click a browser sends after a double tap is recognised (`fromTouch`) and ignored
+// there, so it isn't acted on twice. A single tap or click plays or pauses nothing (C-12.14, owner 2026-12-12).
 import { useEffect, useMemo, useRef } from "react";
 import { TapDetector } from "../core/taps";
 
@@ -10,9 +11,6 @@ const TOUCH_CLICK_MS = 800;
 export interface VideoTapOptions {
   /** Whether the pointer went down on the picture itself (not a button, banner or overlay over it). */
   onPicture: (target: EventTarget) => boolean;
-  /** Whether the bars are hidden in fullscreen right now: a tap then only brings them back. */
-  barsHidden: () => boolean;
-  tap: () => void;
   doubleTap: () => void;
 }
 
@@ -25,7 +23,6 @@ export function useVideoTaps(opts: VideoTapOptions) {
   const detector = useMemo(
     () =>
       new TapDetector({
-        tap: (woke) => !woke && latest.current.tap(),
         doubleTap: () => latest.current.doubleTap(),
       }),
     [],
@@ -39,7 +36,7 @@ export function useVideoTaps(opts: VideoTapOptions) {
         onPointerDown: (e: React.PointerEvent) => {
           if (!isTouch(e)) return;
           lastTouch.current = performance.now();
-          if (latest.current.onPicture(e.target)) detector.pointerDown(e.pointerId, e.clientX, e.clientY, latest.current.barsHidden());
+          if (latest.current.onPicture(e.target)) detector.pointerDown(e.pointerId, e.clientX, e.clientY);
           else detector.pointerCancel(e.pointerId);
         },
         onPointerMove: (e: React.PointerEvent) => isTouch(e) && detector.pointerMove(e.pointerId, e.clientX, e.clientY),
@@ -50,7 +47,7 @@ export function useVideoTaps(opts: VideoTapOptions) {
         },
         onPointerCancel: (e: React.PointerEvent) => isTouch(e) && detector.pointerCancel(e.pointerId),
       },
-      /** A click or double-click that a tap made (the taps handle those), not the mouse. */
+      /** A double-click that a double tap made (the taps handle those), not the mouse. */
       fromTouch: (e: React.MouseEvent) => {
         const type = (e.nativeEvent as PointerEvent).pointerType;
         if (type === "touch" || type === "pen") return true;

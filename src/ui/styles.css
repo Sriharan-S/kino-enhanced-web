@@ -1563,6 +1563,72 @@ button.link:hover {
   display: block;
 }
 
+/* The emoji picker (C-18.3): over the chat like the GIF picker; categories, then a scrolling grid. */
+.emoji-picker {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  height: min(420px, 75%);
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  gap: 8px;
+  padding: 10px;
+  box-shadow: var(--shadow);
+  z-index: 10;
+  min-height: 0;
+}
+.emoji-cats {
+  display: flex;
+  justify-content: space-between;
+}
+.emoji-cats .btn {
+  font-size: 1.1rem;
+  padding: 2px 4px;
+}
+.emoji-tones {
+  display: flex;
+  gap: 2px;
+}
+.emoji-tone {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  padding: 0 2px;
+  font-size: 1rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.emoji-tone.on {
+  border-color: var(--accent);
+}
+.emoji-scroll {
+  overflow: auto;
+  min-height: 0;
+}
+.emoji-group {
+  margin: 6px 0 2px;
+  font-weight: 500;
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+}
+.emoji-cell {
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+.emoji-cell:hover,
+.emoji-cell:focus-visible {
+  background: var(--panel-2);
+}
+
 /* Reactions float up over the video for 3 s. */
 .reactions-layer {
   position: absolute;
@@ -2060,45 +2126,51 @@ button.link {
     translate: 8px 0;
   }
 }
-/* In fullscreen only, a new bubble asks for attention: a 2 px outline in the sender's colour for its whole life, and
-   just outside it a 3 px ring in that colour at 45 % that pulses (0 → 1 → 0.35, twice, 1.6 s) and fades out. Flat
-   colours: no blur, no gradient. */
-.stage:fullscreen .chat-pop {
-  outline: 2px solid var(--who);
-  outline-offset: 0;
+@media (prefers-reduced-motion: reduce) {
+  .chat-pop {
+    animation: none;
+  }
 }
-.stage:fullscreen .chat-pop::after {
-  content: "";
+
+/* Fullscreen attention glow (C-18.8, owner 2026-12-12, shared spec): when a chat pop-up appears in fullscreen, the edge
+   of the video gets a 3 px inset outline in the sender's colour that pulses (opacity 0 → 1 → 0.35, twice, over 1.6 s)
+   and fades out over 0.4 s; a new pop-up restarts it in the new colour. Flat colour (no blur, no gradient), takes no
+   clicks; above the picture, below the bars (z 4) and the pop-ups (z 7). Never windowed. */
+.attention-glow {
+  display: none;
   position: absolute;
-  inset: -2px;
-  border-radius: 18px;
-  box-shadow: 0 0 0 3px var(--who-ring);
+  inset: 0;
+  z-index: 3;
+  border: 3px solid var(--who);
   pointer-events: none;
   opacity: 0;
-  animation: pop-ring 1.9s linear forwards;
+  animation: attention-glow 2s linear forwards;
 }
-@keyframes pop-ring {
+.stage:fullscreen .attention-glow {
+  display: block;
+}
+@keyframes attention-glow {
   0% {
     opacity: 0;
   }
-  21% {
+  20% {
     opacity: 1;
   }
-  42% {
+  40% {
     opacity: 0.35;
   }
-  63% {
+  60% {
     opacity: 1;
   }
-  84% {
+  80% {
     opacity: 0.35;
   }
   100% {
     opacity: 0;
   }
 }
-/* Without motion: the ring shows for 1.6 s, then hides. */
-@keyframes pop-ring-still {
+/* Without motion: no pulse; shown for 1.6 s, then hidden. */
+@keyframes attention-glow-still {
   from {
     opacity: 1;
   }
@@ -2107,11 +2179,8 @@ button.link {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chat-pop {
-    animation: none;
-  }
-  .stage:fullscreen .chat-pop::after {
-    animation: pop-ring-still 1.6s steps(1, end) forwards;
+  .attention-glow {
+    animation: attention-glow-still 1.6s steps(1, end) forwards;
   }
 }
 

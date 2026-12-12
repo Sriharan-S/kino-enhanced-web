@@ -11,6 +11,8 @@ export const Features = {
   LobbyNowPlaying: "lobby.nowPlaying",
   /** Only screen.invite holders get the current code (C-6.11). */
   InvitePermission: "invite.permission",
+  /** `react` takes any single emoji, not just the legacy eight: the emoji picker (C-18.3). */
+  ReactEmoji: "react.emoji",
 } as const;
 
 export interface Anchor {

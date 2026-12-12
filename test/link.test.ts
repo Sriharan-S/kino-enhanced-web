@@ -1,7 +1,6 @@
 // Direct links (spec §13.4): the name a link gets, the app's /api/link Worker, and what the page asks the link's server
 // before loading it (a fake fetch: nothing leaves the machine).
 import { describe, expect, it, vi } from "vitest";
-import { withAlpha } from "../src/core/chatColors";
 import { cleanLinkName, dispositionName, isPrivateHost, linkFallbackName, linkName, MAX_LINK_NAME, sizeFrom } from "../src/core/link";
 import { fetchLinkMeta, httpReader, probeLinkHttp, resolveLinkName, WEB_PAGE } from "../src/player/links";
 import { handleLink, LINK_TIMEOUT_MS, refuseLink } from "../worker/link";
@@ -315,12 +314,5 @@ describe("reading a link in byte ranges", () => {
   it("refuses a server that sends the whole file instead of a range", async () => {
     const whole = (async () => new Response(new Uint8Array(10), { status: 200 })) as unknown as typeof fetch;
     await expect(httpReader("https://x.test/a.mkv", SIZE, whole)(0, 16)).rejects.toThrow(/byte ranges/);
-  });
-});
-
-describe("the fullscreen ring colour", () => {
-  it("is the sender's colour at 45 %", () => {
-    expect(withAlpha("#CFBDFF", 0.45)).toBe("rgb(207 189 255 / 0.45)");
-    expect(withAlpha("nope", 0.45)).toBe("rgb(207 189 255 / 0.45)");
   });
 });

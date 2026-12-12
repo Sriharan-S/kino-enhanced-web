@@ -39,7 +39,6 @@ import {
 } from "./Subtitles";
 
 /** The same timings as in a screen (ScreenView.tsx). */
-const DOUBLE_CLICK_MS = 250;
 const HIDE_CONTROLS_MS = 3000;
 const SEEK_REPEAT_MS = 250;
 
@@ -82,7 +81,6 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
   const [subOffsetTick, setSubOffsetTick] = useState(0);
   const idleRef = useRef(false);
   idleRef.current = idle;
-  const wokeByTap = useRef(false);
   const playing = !v.paused;
 
   const toast = useCallback((text: string) => {
@@ -182,36 +180,9 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
     else void stageRef.current?.requestFullscreen();
   }, []);
 
-  // A click on the picture plays or pauses once it's clear it isn't half of a double-click (fullscreen).
-  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Touch and pen (C-12.8): a tap plays or pauses once no second tap follows, a double tap is fullscreen, and in
-  // fullscreen a tap while the bars are hidden only brings them back. The mouse keeps the click handling below.
-  const taps = useVideoTaps({
-    onPicture: (t: EventTarget) => t === v,
-    barsHidden: () => idleRef.current,
-    tap: () => togglePlay("tap on the video"),
-    doubleTap: () => fullscreen(),
-  });
-  const onVideoClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.target !== v) return;
-      if (wokeByTap.current || taps.fromTouch(e)) {
-        wokeByTap.current = false; // a touch's click: the taps handled it (C-12.8)
-        return;
-      }
-      if (clickTimer.current) clearTimeout(clickTimer.current);
-      if (e.detail > 1) {
-        clickTimer.current = null;
-        return;
-      }
-      clickTimer.current = setTimeout(() => {
-        clickTimer.current = null;
-        togglePlay("click on the video");
-      }, DOUBLE_CLICK_MS);
-    },
-    [v, togglePlay, taps],
-  );
-  useEffect(() => () => void (clickTimer.current && clearTimeout(clickTimer.current)), []);
+  // A click or tap on the picture plays or pauses nothing (C-12.14, owner 2026-12-12); a double-click or double tap is
+  // fullscreen (C-12.8), and in fullscreen any pointer down brings hidden bars back.
+  const taps = useVideoTaps({ onPicture: (t: EventTarget) => t === v, doubleTap: () => fullscreen() });
 
   // Fullscreen bars (C-12.13): they fade after 3 s without input while playing, as in a screen.
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -242,7 +213,6 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
   }, [wake, v]);
   const onStagePointer = (e: React.PointerEvent) => {
     pointerOnBars.current = e.target instanceof Element && !!e.target.closest(".topbar, .controls");
-    if (e.type === "pointerdown") wokeByTap.current = idleRef.current;
     wake();
   };
 
@@ -357,7 +327,6 @@ export function SoloView({ solo, playback, onLobby, onOpenFiles }: Props) {
           className="video-box"
           ref={boxRef}
           onDoubleClick={(e) => !taps.fromTouch(e) && e.target === v && fullscreen()}
-          onClick={onVideoClick}
           {...taps.handlers}
         >
           {solo.error ? (

@@ -1,10 +1,17 @@
 // The Chat tab (spec §18): messages, history, system messages, reactions, GIFs and pasted GIF links.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CHAT_MAX_CHARS, cleanChatText, type GifResult, gifFromLink, isGifLink, REACTIONS, searchGifs } from "../core/chat";
-import { store } from "../core/net";
-import { type ChatMessage, Permissions } from "../core/protocol";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CHAT_MAX_CHARS, cleanChatText, type GifResult, gifFromLink, isGifLink, searchGifs } from "../core/chat";
+import { load, store } from "../core/net";
+import { type ChatMessage, Features, Permissions } from "../core/protocol";
+import { parseUse, quickBar, recordUse, TONES, toneKey, usageKey } from "../core/reactions";
 import type { ScreenSession } from "../core/session";
 import { describeError, useSubscribe } from "./common";
+import { Icon } from "./Icon";
+
+/** The emoji picker and its list load only when first opened (C-18.3). */
+const EmojiPicker = lazy(() => import("./EmojiPicker"));
+/** Reaction counts and the skin tone are kept per profile (`?profile=` in the address), like the device identity. */
+const profile = (typeof location === "object" ? new URLSearchParams(location.search).get("profile") : null) ?? "default";
 
 // Before 2026-12-08 each person pasted their own GIPHY key; Kino has its own now (the Worker's secret). Forget theirs.
 store("kino.giphyKey", null);
@@ -16,6 +23,16 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  // What this profile reacted with (C-18.3). Every reaction counts at once (uses), but the quick bar is worked out from
+  // `usage`, which changes only on entering the screen and after a pick from the picker, so a button never moves under
+  // the pointer.
+  const [usage, setUsage] = useState(() => parseUse(load(usageKey(profile))));
+  const uses = useRef(usage);
+  const [tone, setTone] = useState(() => {
+    const t = Number(load(toneKey(profile)) ?? 0);
+    return Number.isInteger(t) && t >= 0 && t < TONES.length ? t : 0;
+  });
   const listRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const lastAction = useRef(0);
@@ -25,6 +42,8 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
   const canSend = s.can(Permissions.ChatSend) && !muted;
   const canGif = s.can(Permissions.ChatGif) && !muted;
   const canReact = s.can(Permissions.ChatReact) && !muted;
+  const anyEmoji = s.supports(Features.ReactEmoji);
+  const bar = useMemo(() => quickBar(usage, anyEmoji), [usage, anyEmoji]);
   const blocked = muted ? "You are muted in this screen." : !s.can(Permissions.ChatSend) ? "You can't chat in this screen." : null;
 
   // Keep the newest message in view unless the viewer has scrolled up to read.
@@ -60,6 +79,8 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
   const react = (emoji: string) => {
     lastAction.current = performance.now();
     s.react(emoji);
+    uses.current = recordUse(uses.current, emoji, Date.now());
+    store(usageKey(profile), JSON.stringify(uses.current));
   };
 
   return (
@@ -90,7 +111,7 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
       </div>
 
       <div className="reaction-bar" aria-label="Reactions">
-        {REACTIONS.map((e) => (
+        {bar.map((e) => (
           <button
             key={e}
             className="btn ghost small"
@@ -101,6 +122,17 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
             {e}
           </button>
         ))}
+        {anyEmoji && (
+          <button
+            className="btn ghost small"
+            disabled={!canReact}
+            onClick={() => setEmojiOpen(true)}
+            title={canReact ? "More reactions" : "You can't react here"}
+            aria-label="More reactions"
+          >
+            <Icon name="emoji" size={20} />
+          </button>
+        )}
       </div>
 
       {notice && <p className="error-text small chat-notice">{notice}</p>}
@@ -146,6 +178,24 @@ export function ChatPanel({ session: s, active }: { session: ScreenSession; acti
           </button>
         </div>
       </form>
+
+      {emojiOpen && anyEmoji && canReact && (
+        <Suspense fallback={<div className="emoji-picker card muted small">Loading emoji…</div>}>
+          <EmojiPicker
+            tone={tone}
+            onTone={(t) => {
+              setTone(t);
+              store(toneKey(profile), String(t));
+            }}
+            onClose={() => setEmojiOpen(false)}
+            onPick={(e) => {
+              setEmojiOpen(false);
+              react(e);
+              setUsage(uses.current);
+            }}
+          />
+        </Suspense>
+      )}
 
       {picker && (
         <GifPicker

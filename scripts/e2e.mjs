@@ -326,12 +326,19 @@ try {
   // A double-click on the picture is fullscreen only: it doesn't play and pause for everyone.
   await host.locator("video").dblclick();
   await sleep(1500);
-  if (await host.evaluate(() => !!document.fullscreenElement)) await host.evaluate(() => document.exitFullscreen());
-  check((await hostSent()).length === 0, "a double-click on the video sends no play or pause");
-  // A single click plays.
+  const dblFull = await host.evaluate(() => !!document.fullscreenElement);
+  if (dblFull) await host.evaluate(() => document.exitFullscreen());
+  await sleep(300);
+  const dblSent = (await hostSent()).join(",");
+  check(dblSent === "" && dblFull, `a double-click on the video toggles fullscreen and sends no play or pause (${dblFull}, "${dblSent}")`);
+  // A single click on the picture plays or pauses nothing (C-12.14, owner 2026-12-12): the play button, Space and K do.
   await host.locator("video").click();
   await sleep(1500);
-  check((await hostSent()).join(",") === "play", "a single click on the video plays");
+  const clickSent = (await hostSent()).join(",");
+  check(clickSent === "", `a single click on the video sends nothing ("${clickSent}")`);
+  await host.getByTitle("Play (Space or K)").click();
+  await sleep(1500);
+  check((await hostSent()).join(",") === "play", "the play button plays");
   // Space while the play button has focus presses it once (not the button and the shortcut both).
   await host.getByTitle("Pause (Space or K)").click();
   await sleep(1000);
@@ -343,7 +350,7 @@ try {
   await sleep(1500);
   check((await hostSent()).join(",") === "pause", "Space elsewhere toggles once");
 
-  // Touch (C-12.8): a tap plays or pauses for everyone once no second tap follows; a double tap is fullscreen only.
+  // Touch (C-12.8, C-12.14): a tap plays or pauses nothing; a double tap is fullscreen only.
   // Chrome's own touch input (DevTools protocol), as a phone sends it: pointer events of type "touch", then a click.
   const cdp = await host.context().newCDPSession(host);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -363,7 +370,7 @@ try {
     const early = await host.evaluate(() => window.__sent.length);
     await sleep(1350);
     const tapped = (await hostSent()).join(",");
-    check(early === 0 && tapped === "play", `a tap on the video plays, once no second tap follows (${early}, ${tapped})`);
+    check(early === 0 && tapped === "", `a tap on the video sends nothing (${early}, "${tapped}")`);
     await touchTap(x, y);
     await sleep(120);
     await touchTap(x, y);
@@ -373,9 +380,6 @@ try {
     await sleep(300);
     const doubled = (await hostSent()).join(",");
     check(doubled === "" && full, `a double tap goes fullscreen and sends no play or pause (${full}, "${doubled}")`);
-    await touchTap(x, y);
-    await sleep(1500);
-    check((await hostSent()).join(",") === "pause", "a tap pauses again");
   }
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
 
@@ -566,8 +570,9 @@ try {
   });
   check(
     look.avatar === "H" && look.who === "Host" && look.sameColour && look.outline === "none",
-    `the bubble has the initial and the name in one colour, and no outline out of fullscreen (${JSON.stringify(look)})`,
+    `the bubble has the initial and the name in one colour, and no outline (${JSON.stringify(look)})`,
   );
+  check((await viewer.locator(".attention-glow").count()) === 0, "out of fullscreen the video's edge doesn't glow");
   // The mute icon shows only while the pointer is near the bubbles.
   const popBox = await viewer.locator(".chat-pop").first().boundingBox();
   const vbox = await viewer.locator(".video-box").boundingBox();
@@ -609,8 +614,9 @@ try {
   const systemCount = await host.locator(".msg.system").count();
   check(systemCount > 0, `system messages are shown (${systemCount})`);
 
-  // In fullscreen a new pop-up has a 2 px outline in the sender's colour, and a 3 px ring that pulses, then goes
-  // (C-18.8). The Chat tab is open, but in fullscreen it isn't in view.
+  // In fullscreen a new pop-up makes the edge of the video glow: a 3 px inset outline in the sender's colour that
+  // pulses, then goes after 2 s; a new pop-up restarts it. The bubble itself looks as it does windowed (C-18.8). The
+  // Chat tab is open, but in fullscreen it isn't in view.
   await viewer.evaluate(() => document.activeElement?.blur());
   await viewer.locator("body").press("f");
   await sleep(500);
@@ -621,36 +627,65 @@ try {
       .locator(".chat-pop", { hasText: "hello in fullscreen" })
       .waitFor({ timeout: 10_000 })
       .catch(() => {});
-    const ringNow = () =>
+    const glowNow = () =>
       viewer.evaluate(() => {
         const p = [...document.querySelectorAll(".chat-pop")].find((x) => x.textContent.includes("hello in fullscreen"));
-        if (!p) return null;
-        const cs = getComputedStyle(p);
-        const ring = getComputedStyle(p, "::after");
+        const g = document.querySelector(".attention-glow");
         const box = document.querySelector(".video-box").getBoundingClientRect();
+        if (!g) return { glow: false, bubbleOutline: p ? getComputedStyle(p).outlineStyle : null };
+        const cs = getComputedStyle(g);
+        const r = g.getBoundingClientRect();
+        const controls = document.querySelector(".controls");
         return {
-          outline: `${cs.outlineWidth} ${cs.outlineStyle}`,
-          inColour: cs.outlineColor === getComputedStyle(p.querySelector(".chat-pop-avatar")).backgroundColor,
-          ring: ring.boxShadow,
-          opacity: Number(ring.opacity),
-          right: Math.round(box.right - p.getBoundingClientRect().right),
+          glow: true,
+          border: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
+          inColour: !!p && cs.borderTopColor === getComputedStyle(p.querySelector(".chat-pop-avatar")).backgroundColor,
+          covers:
+            Math.abs(r.left - box.left) < 1 &&
+            Math.abs(r.top - box.top) < 1 &&
+            Math.abs(r.width - box.width) < 1 &&
+            Math.abs(r.height - box.height) < 1,
+          clicks: cs.pointerEvents,
+          below:
+            Number(cs.zIndex) < Number(getComputedStyle(controls).zIndex) &&
+            Number(cs.zIndex) < Number(getComputedStyle(document.querySelector(".corner-stack")).zIndex),
+          shadow: cs.boxShadow,
+          bubbleOutline: p ? getComputedStyle(p).outlineStyle : null,
+          opacity: Number(cs.opacity),
         };
       });
     await sleep(300);
-    const early = await ringNow();
-    await sleep(2200);
-    const later = await ringNow();
+    const early = await glowNow();
+    // A second message during the glow restarts it (a new element).
+    await viewer.evaluate(() => document.querySelector(".attention-glow")?.setAttribute("data-first", "1"));
+    await sleep(700);
+    await host.getByLabel("Chat message").fill("again in fullscreen");
+    await host.getByLabel("Chat message").press("Enter");
+    await viewer
+      .locator(".chat-pop", { hasText: "again in fullscreen" })
+      .waitFor({ timeout: 10_000 })
+      .catch(() => {});
+    const restarted = await viewer.evaluate(() => {
+      const g = document.querySelector(".attention-glow");
+      return !!g && !g.dataset.first;
+    });
+    await sleep(2400);
+    const later = await glowNow();
     check(
-      !!early &&
-        early.outline === "2px solid" &&
+      early.glow &&
+        early.border === "3px solid" &&
         early.inColour &&
-        /0px 0px 0px 3px/.test(early.ring) &&
+        early.covers &&
+        early.clicks === "none" &&
+        early.below &&
+        early.shadow === "none" &&
+        early.bubbleOutline === "none" &&
         early.opacity > 0 &&
-        early.right < 30 &&
-        later?.opacity === 0 &&
-        later.outline === "2px solid",
-      `in fullscreen a new pop-up has the sender's outline and a ring that pulses, then goes (${JSON.stringify(early)} → ${later?.opacity})`,
+        restarted &&
+        !later.glow,
+      `in fullscreen a new pop-up makes the video's edge glow in the sender's colour, a new one restarts it, and it goes (${JSON.stringify(early)}, restarted ${restarted} → ${JSON.stringify(later)})`,
     );
+    if (shots) await viewer.screenshot({ path: join(shots, "e2e-glow.png") }).catch(() => {});
     await viewer.evaluate(() => document.exitFullscreen());
     await sleep(500);
   } else console.log("     (skipped the fullscreen pop-up: this browser didn't enter fullscreen)");
@@ -678,6 +713,29 @@ try {
       () => false,
     );
   check(floated, "a reaction floats over the host's video");
+
+  // Any emoji (feature react.emoji, C-18.3): the host picks one from the picker and it floats on the viewer's video;
+  // then it leads the host's quick bar.
+  const anyEmoji = await fetch(`${theatre}/info`)
+    .then((r) => r.json())
+    .then((i) => (i.features ?? []).includes("react.emoji"))
+    .catch(() => false);
+  if (anyEmoji) {
+    await host.getByRole("button", { name: "More reactions" }).click();
+    await host.getByLabel("Search emoji").fill("unicorn");
+    await host.locator(".emoji-picker").getByRole("button", { name: "unicorn", exact: true }).click();
+    const unicorn = await viewer
+      .locator(".float-reaction", { hasText: "🦄" })
+      .waitFor({ timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(unicorn, "an emoji from the picker floats over the other tab's video");
+    const first = await host.locator(".reaction-bar .btn").first().getAttribute("title");
+    const slots = await host.locator('.reaction-bar .btn[title^="React "]').count();
+    check(first === "React 🦄" && slots === 8, `the picked emoji leads the quick bar of 8 (${first}, ${slots})`);
+  } else console.log("     (skipped the emoji picker: the theatre doesn't list react.emoji)");
   if (shots) await host.screenshot({ path: join(shots, "e2e-chat.png") });
 
   // Over the chat limit (5 messages per 5 s), the notice shows next to the input (C-18.7).

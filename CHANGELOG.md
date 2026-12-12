@@ -14,9 +14,17 @@ About (lobby footer) and in `/version.json`.
 - **Link names:** a link added to the playlist (with Add or Open now), or played alone, is named after the file its
   server names, so a Drive link shows the film's file name instead of "download". Without one, the end of the link's
   address is used, then the site's name. Played alone, the top bar shows the name instead of the whole link.
+- **Any emoji as a reaction:** with an updated theatre, the reaction bar in the Chat tab has a **More reactions**
+  button that opens an emoji picker: search by name, browse by category, pick a skin tone. The bar itself now shows the
+  8 reactions you use most (most used first), filled up with the usual eight, remembered on this device. Reactions
+  with any emoji from others show over the video as before.
+- **Click on the video no longer plays or pauses:** a single click or tap on the picture does nothing now; play and
+  pause with the play button, Space, K or the media keys. A double-click or double tap still toggles fullscreen, and in
+  fullscreen a click or tap still brings hidden controls back.
 - **Chat pop-ups at the bottom right:** others' messages now pop up at the bottom right of the video, under any
-  notices in the same corner (before, the bottom left). In fullscreen a new pop-up has an outline in the sender's
-  colour and a ring that pulses twice, so it is noticed; with reduced motion the ring just shows briefly.
+  notices in the same corner (before, the bottom left). In fullscreen a new pop-up makes the edge of the screen glow in
+  the sender's colour, pulsing twice and fading out within 2 seconds, so it is noticed; a new message restarts it.
+  With reduced motion the edge just shows briefly. The pop-ups themselves look the same as outside fullscreen.
 - **Chapter marks:** the seek bar shows a small mark at each chapter of a file that has chapters (MKV files, and MP4
   files with chapters as most tools write them), and hovering over the bar shows the chapter's name next to the time,
   as in Kino for Windows.

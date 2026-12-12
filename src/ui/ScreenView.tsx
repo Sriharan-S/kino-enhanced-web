@@ -13,7 +13,7 @@ import {
 import { load, store, type TheatreEntry } from "../core/net";
 import { type ChatMessage, expectedAt, Features, type Item, Permissions, type ServerError } from "../core/protocol";
 import { isGifLink } from "../core/chat";
-import { chatColor, chatInitial, withAlpha } from "../core/chatColors";
+import { chatColor, chatInitial } from "../core/chatColors";
 import type { ScreenSession } from "../core/session";
 import { MediaController } from "../player/controller";
 import { corsFor, prepareLink } from "../player/links";
@@ -74,9 +74,8 @@ interface Props {
 
 /** Chat pop-ups shown at once over the video (C-18.8). */
 const MAX_POPS = 3;
-
-/** How long a click on the video waits to see whether it becomes a double-click. */
-const DOUBLE_CLICK_MS = 250;
+/** The fullscreen attention glow lasts 2 s: two pulses over 1.6 s, then a 0.4 s fade (C-18.8; the timing is in the CSS). */
+const GLOW_MS = 2000;
 
 /** In fullscreen the bars fade after this long without mouse, touch or keyboard input, while playing (C-12.13). */
 const HIDE_CONTROLS_MS = 3000;
@@ -93,6 +92,9 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
   const [unread, setUnread] = useState(0);
   const [floating, setFloating] = useState<{ id: number; name: string; emoji: string; left: number }[]>([]);
   const [pops, setPops] = useState<ChatMessage[]>([]);
+  // The fullscreen attention glow (C-18.8): the latest pop-up's id (a new one restarts it) and its sender's colour.
+  const [glow, setGlow] = useState<{ id: number; color: string } | null>(null);
+  const glowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [blocked, setBlocked] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -136,7 +138,6 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
   const [subOffsetTick, setSubOffsetTick] = useState(0);
   const idleRef = useRef(false);
   idleRef.current = idle;
-  const wokeByTap = useRef(false);
 
   useSubscribe(s.changed);
 
@@ -207,6 +208,12 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
         if (chatShown || s.quiet.silenced(m.from)) return;
         setPops((p) => [...p.filter((x) => x.id !== m.id).slice(-(MAX_POPS - 1)), m]);
         setTimeout(() => setPops((p) => p.filter((x) => x.id !== m.id)), m.kind === "gif" ? 8000 : 6000);
+        // In fullscreen the edge of the video glows in their colour for 2 s; a new pop-up restarts it.
+        if (document.fullscreenElement) {
+          setGlow({ id: m.id, color: chatColor(m.from) });
+          clearTimeout(glowTimer.current);
+          glowTimer.current = setTimeout(() => setGlow(null), GLOW_MS);
+        }
       }),
     ];
     const onPlaying = () => setBlocked(false);
@@ -322,9 +329,9 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
     else void stageRef.current?.requestFullscreen();
   }, []);
 
-  // A click on the picture plays or pauses, but only once it's clear it isn't the first half of a double-click
-  // (fullscreen): otherwise a double-click would send play and pause to everyone.
-  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A click or tap on the picture plays or pauses nothing (C-12.14, owner 2026-12-12): only the play button, Space, K and
+  // the media keys do. A double-click or double tap toggles fullscreen; in fullscreen any pointer down brings hidden
+  // bars back (onStagePointer).
   /** A click on the picture: the <video>, or the YouTube area (its frame ignores the mouse, so the box gets it). */
   const onPicture = useCallback(
     (t: EventTarget) =>
@@ -335,34 +342,8 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
         !t.closest(".banner, .overlay, .toast-stack, button")),
     [playback],
   );
-  // Touch and pen (C-12.8): a tap plays or pauses once no second tap follows, a double tap is fullscreen, and in
-  // fullscreen a tap while the bars are hidden only brings them back. The mouse keeps the click handling below.
-  const taps = useVideoTaps({
-    onPicture: onPicture,
-    barsHidden: () => idleRef.current,
-    tap: () => togglePlay("tap on the video"),
-    doubleTap: () => fullscreen(),
-  });
-  const onVideoClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (!onPicture(e.target)) return;
-      if (wokeByTap.current || taps.fromTouch(e)) {
-        wokeByTap.current = false; // a touch's click: the taps handled it (C-12.8)
-        return;
-      }
-      if (clickTimer.current) clearTimeout(clickTimer.current);
-      if (e.detail > 1) {
-        clickTimer.current = null;
-        return;
-      }
-      clickTimer.current = setTimeout(() => {
-        clickTimer.current = null;
-        togglePlay("click on the video");
-      }, DOUBLE_CLICK_MS);
-    },
-    [onPicture, togglePlay, taps],
-  );
-  useEffect(() => () => void (clickTimer.current && clearTimeout(clickTimer.current)), []);
+  // Touch and pen (C-12.8): a double tap is fullscreen. The mouse has the box's double-click.
+  const taps = useVideoTaps({ onPicture, doubleTap: () => fullscreen() });
 
   // A shared subtitle file is downloaded once it's chosen (C-17.8).
   const sharedId = subChoice.kind === "shared" ? subChoice.id : null;
@@ -417,7 +398,6 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
   }, [wake]);
   const onStagePointer = (e: React.PointerEvent) => {
     pointerOnBars.current = e.target instanceof Element && !!e.target.closest(".topbar, .controls");
-    if (e.type === "pointerdown") wokeByTap.current = idleRef.current; // that tap only brings the bars back
     wake();
   };
   // Paused by anyone (or the item ended): the bars come back and stay (C-12.13).
@@ -610,7 +590,6 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
           className="video-box"
           ref={boxRef}
           onDoubleClick={(e) => !taps.fromTouch(e) && onPicture(e.target) && fullscreen()}
-          onClick={onVideoClick}
           {...taps.handlers}
           onPointerMove={(e) => {
             taps.handlers.onPointerMove(e);
@@ -740,6 +719,16 @@ export function ScreenView({ session: s, theatre, playback, onLeave, carry, onRe
                     : "match with the playlist"}
               </h3>
             </div>
+          )}
+          {glow && (
+            <div
+              key={glow.id}
+              className="attention-glow"
+              style={{ "--who": glow.color } as React.CSSProperties}
+              aria-hidden="true"
+              // Gone when its animation ends (2 s; 1.6 s with reduced motion), or by the timer when it can't animate.
+              onAnimationEnd={() => setGlow((g) => (g?.id === glow.id ? null : g))}
+            />
           )}
           {item && item.kind !== "youtube" && <SubtitleLayer cues={subCues} playback={playback} offset={subOffset} look={subLook} />}
           <div className="reactions-layer" aria-hidden="true">
@@ -1297,9 +1286,10 @@ function OffsetControl({
 /**
  * Others' messages and GIFs over the video, bottom right under the notices (C-18.8; the owner's design, 2026-12-08,
  * moved to the right 2026-12-12, the same on every client). Each bubble: the person's initial in their colour, then
- * their name (in that colour) over the message, or over the GIF; in fullscreen a 2 px outline in their colour and a
- * ring that pulses as it arrives (`--who-ring`: the colour at 45 %). A click opens the chat. The mute icon shows only while the pointer is near the bubbles (`.near`, set
- * by the video box from the pointer's position, so the area around them still takes the video's clicks).
+ * their name (in that colour) over the message, or over the GIF; the same windowed and in fullscreen (there, the edge of
+ * the video glows instead: AttentionGlow). A click opens the chat. The mute icon shows only while the pointer is near the
+ * bubbles (`.near`, set by the video box from the pointer's position, so the area around them still takes the video's
+ * clicks).
  */
 function ChatPops({
   session: s,
@@ -1320,11 +1310,7 @@ function ChatPops({
         const color = chatColor(m.from);
         const said = gif ? `${m.name} sent a GIF` : `${m.name}: ${m.kind === "gif" ? "sent a GIF" : m.text}`;
         return (
-          <div
-            key={m.id}
-            className={`chat-pop${gif ? " gif" : ""}`}
-            style={{ "--who": color, "--who-ring": withAlpha(color, 0.45) } as React.CSSProperties}
-          >
+          <div key={m.id} className={`chat-pop${gif ? " gif" : ""}`} style={{ "--who": color } as React.CSSProperties}>
             <button className="chat-pop-body" onClick={onOpen} title="Open the chat" aria-label={`${said}. Open the chat`}>
               <span className="chat-pop-avatar" aria-hidden="true">
                 {chatInitial(m.name)}
