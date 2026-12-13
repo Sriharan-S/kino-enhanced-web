@@ -26,6 +26,7 @@ const examples = (side: "client" | "server") =>
 const NOT_SENT: Record<string, string> = {
   buffering: "the older form of status; this client sends status: buffering",
   reanchor: "the theatre ignores it since one timeline (C-11.15); nobody re-anchors",
+  "item.tracks": "tracks for everyone (C-12.17, C-12.19) are not built on the web yet",
 };
 
 describe.skipIf(!dir)("protocol contract (examples from the main repo)", () => {
