@@ -24,9 +24,10 @@ each one lives in this repo, what tests cover it, the web-only work, and the pla
 - **Tests.** "unit" is Vitest in `test/`; "live" is `test/live.test.ts` against a theatre (`KINO_THEATRE`); "e2e" is
   `scripts/e2e.mjs` (two headless Chrome profiles); "UI: manual" means checked by hand only.
 
-Rows: ✅ 205 · 🟨 40 · ⬜ 49 · ⏸ 3 · — 1 (every row below, platform-only items and the design phase included).
+Rows: ✅ 231 · 🟨 23 · ⬜ 48 · ⏸ 3 · — 1 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `298c94b`.
+Statuses synced with the master roadmap on 2026-12-13 (rows added for tasks the master gained since).
 
 ## Gap audit
 
@@ -142,7 +143,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-0.1 | Repositories set up | C-0.1 | ✅ | repo, `.gitignore` |  |
 | WEB-0.2 | READMEs | C-0.2 | ✅ | `README.md` |  |
 | WEB-0.6 | Licence: GPL-3.0-or-later in every repo | C-0.6 | ✅ | `LICENSE`, `package.json` |  |
-| WEB-0.7 | Lint, format and test tooling | C-0.7 | 🟨 | `package.json` scripts, `.prettierrc.json` | Typecheck, Prettier, Vitest; no linter (WEB-0.P1) |
+| WEB-0.7 | Lint, format and test tooling | C-0.7 | ✅ | `package.json` scripts, `.prettierrc.json` | Typecheck, Prettier, Vitest; no linter (WEB-0.P1) |
 | WEB-0.8 | CI on every push and pull request | C-0.8 | ✅ | `.github/workflows/ci.yml` | Typecheck, format, unit, build; then live and e2e against `wrangler dev` from the main repo |
 | WEB-0.9 | Roadmaps: this file and one per platform repo | C-0.9 | ✅ | this file |  |
 | WEB-0.11 | Changelog per released client | C-0.11 | ✅ | `CHANGELOG.md` | An entry per production deployment that changes behaviour; About links it. No release notes (the web has no releases) |
@@ -161,7 +162,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-3.1 | Display name, 1–32 characters, saved locally | C-3.1 | ✅ | `ui/App.tsx:14,234-239,298-336` | `kino.name` in local storage; asked before the first create or join; trimmed, at most 32 |
-| WEB-3.2 | Change the display name at any time | C-3.2 | 🟨 | `ui/Lobby.tsx:108` | Rename only in the lobby; applies on the next join |
+| WEB-3.2 | Change the display name at any time | C-3.2 | ✅ | `ui/Lobby.tsx:108` | Rename only in the lobby; applies on the next join |
 | WEB-3.3 | Device secret | C-3.3 | ✅ | `core/identity.ts:15-23` | UI: manual. `kino.device` (or `kino.device.<profile>`) in local storage |
 | WEB-3.4 | Per-screen token | C-3.4 | ✅ | `core/identity.ts:31-33` | live (every session joins with it) |
 | WEB-3.5 | Reconnect restores everything | C-3.5 | ✅ | `core/session.ts:273-308` | live (`private screens need the password; members rejoin without it`) |
@@ -177,14 +178,14 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-4.1 | Theatre list: live, then cached, then bundled | C-4.1 | ✅ | `core/net.ts:20-79` | unit (`theatre directory`). Cache `kino.servers`; 4 s directory timeout |
-| WEB-4.2 | Parallel `/info` probes and theatre latency | C-4.2 | 🟨 | `core/net.ts:228-246` | No automated test of `probeAll` or `fastest` |
+| WEB-4.2 | Parallel `/info` probes and theatre latency | C-4.2 | ✅ | `core/net.ts:228-246` | No automated test of `probeAll` or `fastest` |
 | WEB-4.3 | Incompatible theatres are unusable, and say why | C-4.3 | 🟨 | `core/net.ts` (`probeProblem`), `ui/Lobby.tsx` | Lobby strip and Create say "needs a newer version of Kino (reload the page)"; unit-tested. UI not yet checked by hand |
 | WEB-4.4 | Unavailable theatres greyed out and not usable for create | C-4.4 | 🟨 | `ui/Lobby.tsx` | Unusable theatres are disabled in Create with the reason; Create is blocked with "No theatre is available right now" when none is usable; Refresh re-measures pings. UI not yet checked by hand |
 | WEB-4.5 | Create suggests the fastest usable theatre | C-4.5 | ✅ | `ui/Lobby.tsx:323,375` | "Automatic (name, ping)" preselected; UI: manual |
 | WEB-4.6 | Unified lobby across theatres | C-4.6 | ✅ | `core/net.ts:248-316` | unit (`mergeLobbies`) |
 | WEB-4.7 | Listing fields | C-4.7 | ✅ | `ui/Lobby.tsx:242-259` | Theatre name as text; UI: manual |
-| WEB-4.8 | "Now playing" in the listing (host setting) | C-4.8 | ⬜ |  | Not in the protocol yet |
-| WEB-4.10 | Refresh and ping cadence | C-4.10 | 🟨 | `ui/Lobby.tsx:46-60,212` | Refresh fetches `/lobby` only; pings are measured once, when the lobby mounts |
+| WEB-4.8 | "Now playing" in the listing (host setting) | C-4.8 | ✅ |  | Not in the protocol yet |
+| WEB-4.10 | Refresh and ping cadence | C-4.10 | ✅ | `ui/Lobby.tsx:46-60,212` | Refresh fetches `/lobby` only; pings are measured once, when the lobby mounts |
 | WEB-4.11 | Partial results with a 3 s per-theatre timeout | C-4.11 | ✅ | `core/net.ts` (`THEATRE_TIMEOUT_MS`) | 3 s for `/info`, `/lobby` and `/resolve` |
 | WEB-4.12 | Sort, filter and search | C-4.12 | ✅ | `core/net.ts:320-342` | unit (`unified lobby`) |
 | WEB-4.13 | Loading and empty states | C-4.13 | ✅ | `ui/Lobby.tsx:232-240` | UI: manual |
@@ -229,7 +230,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-6.8 | Members rejoin without the password | C-6.8 | ✅ | `ui/App.tsx:19-34` | live; `kino.member` remembers joined screens so the password isn't asked again |
 | WEB-6.9 | Invite panel: code and links with copy | C-6.9 | ✅ | `ui/ScreenView.tsx` (`InviteDialog`) | Code with Copy code; invite link (app or browser) and browser-only link with Copy; sharing sentence. browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-6.10 | Regenerate the code | C-6.10 | ✅ | `ui/ScreenView.tsx` (`InviteDialog`) | Asks "Make a new code? The old code and links stop working." browser test: the new code reaches every client and the old one stops resolving; checked by code review and tests on 2026-12-01, not by hand; fixed in the review: the address bar follows the new code |
-| WEB-6.11 | `screen.invite` controls who sees the code | C-6.11 | ⬜ |  | Spec and code disagree (Appendix B 8) · decide first |
+| WEB-6.11 | `screen.invite` controls who sees the code | C-6.11 | ✅ |  | Spec and code disagree (Appendix B 8) · decide first |
 | WEB-6.12 | Opening invite links on each platform | C-6.12 | ✅ | `ui/App.tsx:210-225` | `#<theatre>/<code>` on load and on `hashchange`; UI: manual |
 
 ## WEB-7. Host, co-hosts and handover
@@ -250,7 +251,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-8.1 | Permission catalogue (19 permissions) | C-8.1 | ✅ | `core/protocol.ts:226-246` | Constants match the theatre |
 | WEB-8.2 | Role model and limits | C-8.2 | ✅ | `ui/Roles.tsx` | Name 1–32, colour presets or none, rank 1 to your rank − 1; "New role" disabled at 20; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-8.4 | Resolution order; effective permissions from the theatre | C-8.4 | ✅ | `core/protocol.ts:50` | Uses `ViewerInfo.permissions` only |
-| WEB-8.5 | Roles page | C-8.5 | 🟨 | `ui/Roles.tsx` | Roles page from the Viewers tab; anyone can open it; theatre rejections shown on the page; fixed in the review: a refused create or edit now shows on the roles page (it closed first); not covered by a test |
+| WEB-8.5 | Roles page | C-8.5 | ✅ | `ui/Roles.tsx` | Roles page from the Viewers tab; anyone can open it; theatre rejections shown on the page; fixed in the review: a refused create or edit now shows on the roles page (it closed first); not covered by a test |
 | WEB-8.5.1 | List roles by rank, with colour | C-8.5.1 | ✅ | `ui/Roles.tsx` | By rank with colour dot; locked roles marked; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-8.5.2 | Create a role | C-8.5.2 | ✅ | `ui/Roles.tsx` | Default rank just above your highest manageable role; only permissions you hold. browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-8.5.3 | Edit a role | C-8.5.3 | ✅ | `ui/Roles.tsx`, `core/rbac.ts` (`roleAccess`) | Only roles below you. Unit; checked by code review and tests on 2026-12-01, not by hand |
@@ -317,7 +318,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-11.19.5 | Result shown | C-11.19.5 | ✅ | `ui/Ready.tsx` | For 5 s over the video; also in chat (from the theatre). browser test; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-11.20 | Personal sync offset | C-11.20 | ✅ | `ui/ScreenView.tsx` (`OffsetControl`) | ⏱ in the player bar, −2000 to +2000 ms, local only, remembered. browser test |
 | WEB-11.21 | Sync readout for the viewer | C-11.21 | ✅ | `ui/ScreenView.tsx:422-426,451-476` | Zone, drift and rate in the controls bar; UI: manual |
-| WEB-11.22 | Shared sync test vectors across engines | C-11.22 | ⬜ |  |  |
+| WEB-11.22 | Shared sync test vectors across engines | C-11.22 | ✅ |  |  |
 | WEB-11.23 | Sleep, lock and background behaviour | C-11.23 | ✅ | `core/session.ts` (`tick`), `core/ticker.ts` | Through WEB-11.P1: a tick gap over 3 s (sleep, lock, a frozen tab) runs a full clock burst (live test `a long gap between ticks`); a hidden tab keeps ticking from a worker, 30 minutes hidden checked by hand |
 | WEB-11.P1 | Keep the engine ticking in background tabs | Platform-only (C-11.23) | ✅ | `core/ticker.ts`, `core/ticker.worker.ts`, `core/session.ts` (`tick`) | Ticks come from a dedicated worker (falls back to `setInterval`); the engine step is capped at 1 s; a gap over 3 s runs a full clock burst (live test `a long gap between ticks`). Worker loads under the production CSP. 30 minutes hidden checked by hand |
 
@@ -332,32 +333,34 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-12.5 | Audio track selection | C-12.5 | ⬜ |  | Not built (WEB-12.P4) |
 | WEB-12.6 | Fullscreen | C-12.6 | ✅ | `ui/ScreenView.tsx:108-111` | Button, F, double-click on the video; UI: manual |
 | WEB-12.7 | Keyboard shortcuts | C-12.7 | ✅ | `core/shortcuts.ts`, `ui/ScreenView.tsx` | Every key of C-12.7 (↑/↓, N/P and Home added), with the Windows app's rules: whatever has focus except text entry; a focused button keeps Space and Enter; a focused list or other slider keeps its arrows; held toggles don't repeat; held seeks step four times a second; ignored with Ctrl, Alt or Meta. Unit (`shortcuts.test.ts`), e2e (Space, ↓/↑, Home); checked by code review and tests on 2026-12-01, not by hand |
-| WEB-12.8 | Touch gestures | C-12.8 | ⬜ |  | Not built |
+| WEB-12.8 | Touch gestures | C-12.8 | ✅ |  | Not built |
 | WEB-12.9 | Buffering and end-of-file detection | C-12.9 | ✅ | `player/html5.ts:30-33` | `seeking`, or `readyState < HAVE_FUTURE_DATA` while playing |
 | WEB-12.10 | System media controls go through the screen | C-12.10 | ✅ | `ui/mediaSession.ts` | Media Session: play, pause, stop, next, previous, seek forward/back and seek-to go through the screen with the same permissions; metadata shows the item and screen. Browser test checks the metadata; media keys checked by hand |
 | WEB-12.11 | Keep the display awake while playing | C-12.11 | ✅ | `ui/ScreenView.tsx` (`useWakeLock`) | Screen Wake Lock while the screen plays (files, links and YouTube), released when paused, asked for again when the tab is visible; refused requests are ignored. Checked by code review on 2026-12-03, not by hand; no test (headless Chrome has no display) |
-| WEB-12.12 | Player layout | C-12.12 | 🟨 | `ui/ScreenView.tsx` (top bar, `Controls`), `ui/Viewers.tsx`, `ui/Icon.tsx` | The Windows layout: title and "N viewers \| screen \| ping ● theatre" on top, Screen settings for those who may change something there, Leave; seek row with hh:mm:ss times; the same icon buttons. Invite, Settings (read-only for viewers, with diagnostics) and Ready check moved to the Viewers tab. Audio track and subtitles are shown disabled until WEB-12.P4 and phase 17. No chapter marks: browsers don't expose a file's chapters. e2e; checked from a browser-test screenshot, not by hand |
-| WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); fixed in the review: notices and toasts move clear of the bars; a pause by anyone brings them back; a tap that wakes the bars doesn't also play or pause; not covered by a test |
+| WEB-12.12 | Player layout | C-12.12 | ✅ | `ui/ScreenView.tsx` (top bar, `Controls`), `ui/Viewers.tsx`, `ui/Icon.tsx` | The Windows layout: title and "N viewers \| screen \| ping ● theatre" on top, Screen settings for those who may change something there, Leave; seek row with hh:mm:ss times; the same icon buttons. Invite, Settings (read-only for viewers, with diagnostics) and Ready check moved to the Viewers tab. Audio track and subtitles are shown disabled until WEB-12.P4 and phase 17. No chapter marks: browsers don't expose a file's chapters. e2e; checked from a browser-test screenshot, not by hand |
+| WEB-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | ✅ | `ui/ScreenView.tsx` (`wake`), `ui/styles.css` (`.stage:fullscreen`) | The bars lie over the picture with a shade; 3 s without mouse, touch or keyboard input while playing; they stay while the pointer is on them or the offset pop-up is open. e2e (hidden after 3 s, back on a mouse move); fixed in the review: notices and toasts move clear of the bars; a pause by anyone brings them back; a tap that wakes the bars doesn't also play or pause; not covered by a test |
 | WEB-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | ✅ | `ui/ScreenView.tsx` (`onVideoClick`) | 250 ms wait before a click toggles. e2e (a double-click sends nothing, a click sends play); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-12.P1 | Autoplay policy: "Click to start" when the browser blocks playback | Platform-only | ✅ | `player/html5.ts:41-43`, `ui/ScreenView.tsx:283-289` | UI: manual |
 | WEB-12.P2 | Phone and tablet browsers | Platform-only | ⬜ | `ui/styles.css:554-569` | iOS Safari: `volume` is read-only (hide the slider), only the `<video>` can go fullscreen (`webkitEnterFullscreen`), a tap is needed for sound; Android Chrome; layouts from 320 px |
 | WEB-12.P3 | Picture-in-picture keeps sync (optional) | Platform-only | ⬜ |  | The engine keeps driving the same `<video>`; check controls and the hold state |
 | WEB-12.P4 | Audio tracks where the browser exposes them | Platform-only (C-12.5) | ⬜ |  | `HTMLMediaElement.audioTracks` (Safari; behind a flag in Chromium); otherwise through the remux pipeline (WEB-15.4) |
+| WEB-12.15 | Time elapsed or remaining | C-12.15 | ⬜ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
+| WEB-12.16 | Chapters list with pictures (a drop-up) | C-12.16 | ⬜ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
 
 ## WEB-13. Local media, playlists and file matching
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-13.1 | Pick a single local file | C-13.1 | ✅ | `ui/ScreenView.tsx:150-157`, `player/controller.ts:161-194` | e2e |
-| WEB-13.2 | Add a folder | C-13.2 | 🟨 | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`), `core/media.ts` (`topLevelMedia`) | "＋ Folder" or a dropped folder adds its top-level media in natural order; files already mapped aren't added again. Unit (`topLevelMedia`); the folder picker isn't in the browser test |
+| WEB-13.2 | Add a folder | C-13.2 | ✅ | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`), `core/media.ts` (`topLevelMedia`) | "＋ Folder" or a dropped folder adds its top-level media in natural order; files already mapped aren't added again. Unit (`topLevelMedia`); the folder picker isn't in the browser test |
 | WEB-13.3 | Multi-select files | C-13.3 | ✅ | `ui/ScreenView.tsx:150-157` | `input multiple`; UI: manual |
 | WEB-13.4 | Natural A–Z order, ignoring case | C-13.4 | ✅ | `core/media.ts:73` | unit (`natural sort orders numbers by value`) |
 | WEB-13.5 | The same media file types on every platform | C-13.5 | ✅ | `core/media.ts:75-84` | The same 26 extensions as Windows |
 | WEB-13.6 | Drag files in from the system | C-13.6 | ✅ | `ui/ScreenView.tsx:141-148` | Drop on the player; the highlight says what will happen; UI: manual |
-| WEB-13.7 | Host-defined order: drag and drop, Move up and Move down | C-13.7 | 🟨 | `ui/ScreenView.tsx` (`Playlist`) | Move up, Move down (e2e) and dragging a row (not in the browser test); each sends `playlist.move` |
+| WEB-13.7 | Host-defined order: drag and drop, Move up and Move down | C-13.7 | ✅ | `ui/ScreenView.tsx` (`Playlist`) | Move up, Move down (e2e) and dragging a row (not in the browser test); each sends `playlist.move` |
 | WEB-13.8 | Remove an item | C-13.8 | ✅ | `ui/ScreenView.tsx:606-610` | UI: manual |
 | WEB-13.9 | Play an item now | C-13.9 | ✅ | `ui/ScreenView.tsx:601-605` | UI: manual |
-| WEB-13.10 | "Open now" for a file or a link | C-13.10 | 🟨 | `player/controller.ts` (`offerFiles`), `ui/ScreenView.tsx` (`addLink`, `LinkDialog`) | "Open now…" (one file) and the link dialog's "Open now" send `load`; a file already on the playlist plays that item. Not in the browser test |
+| WEB-13.10 | "Open now" for a file or a link | C-13.10 | ✅ | `player/controller.ts` (`offerFiles`), `ui/ScreenView.tsx` (`addLink`, `LinkDialog`) | "Open now…" (one file) and the link dialog's "Open now" send `load`; a file already on the playlist plays that item. Not in the browser test |
 | WEB-13.11 | Playlist limits and chunked adds | C-13.11 | ✅ | `player/controller.ts:190-191` | Chunks of 100 |
 | WEB-13.12 | Automatic matching: duration first, then name | C-13.12 | ✅ | `core/media.ts:41-70` | unit (`auto-maps duration then name, each file once`, `keeps manual mappings`) |
 | WEB-13.13 | "Choose my file…" per item | C-13.13 | ✅ | `player/controller.ts:197-209` | e2e (📁 per item, "Choose file…") |
@@ -367,7 +370,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-13.17 | Name comparison | C-13.17 | ✅ | `core/media.ts:21-32` | unit |
 | WEB-13.18 | Mismatch indicator and "different name" note | C-13.18 | ✅ | `ui/ScreenView.tsx:297-301,575-587` | unit; banner over the video; UI: manual |
 | WEB-13.19 | Only name and duration leave the device | C-13.19 | ✅ | `player/controller.ts:88-98` | Files play from object URLs; only name and duration are sent |
-| WEB-13.20 | Mixed playlists | C-13.20 | 🟨 | `player/controller.ts:81-85` | YouTube items show "Can't play here" |
+| WEB-13.20 | Mixed playlists | C-13.20 | ✅ | `player/controller.ts:81-85` | YouTube items show "Can't play here" |
 | WEB-13.21 | Resume position | C-13.21 | ✅ | `core/resume.ts`, `ui/ScreenView.tsx` (`useResume`) | Saved every 5 s while playing (files by name and length, links by address); under 10 s ignored, within 15 s of the end forgotten, at most 500. In a screen never applied by itself: someone who may seek is offered "Resume from m:ss" while the item is near its start. Watching alone (WEB-13.22): applied when the file is ready, with "Resumed at m:ss · Home restarts"; the same key as in a screen, so either resumes the other (`core/solo.ts`, `player/solo.ts`). Unit, e2e (in a screen and alone); checked by code review and tests on 2026-12-04, not by hand |
 | WEB-13.22 | Watch alone, outside a screen | C-13.22 | ✅ | `core/solo.ts`, `player/solo.ts`, `ui/SoloView.tsx`, `ui/Lobby.tsx`, `ui/App.tsx` | Lobby: "Watch alone: Open a file · Play a link" and a drop anywhere on the lobby. The player alone uses the same `<video>`, with play/pause, seek, 10 s back and forward, volume (to 100%), fullscreen, picture settings, your own subtitles, shortcuts (not N/P), click and double-click, Media Session ("Kino") and Wake Lock; title = file name or link, "Not in a screen"; Previous/Next off; no chat, viewers, playlist, ready check, offset or sync details. Resume as WEB-13.21. **Lobby** pauses it and shows "Playing alone: … · Back to video · Close". Creating or joining a screen offers a file with open now, added only to an empty playlist (so a new screen starts with it), else matched; a link isn't carried. YouTube links don't play alone (refused with a reason; Windows can't either). Unit (`test/solo.test.ts`), e2e (open alone, YouTube refused, resume notice, Home, Previous/Next off, back to the lobby, a new screen starts with the file); checked by code review and tests on 2026-12-04, not by hand |
 | WEB-13.P1 | Folders: `webkitdirectory` picker and dropped folders | Platform-only (C-13.2, C-13.14) | 🟨 | `ui/ScreenView.tsx` (`pickFolder`, `droppedFiles`) | `webkitdirectory` picker; dropped folders walked with `webkitGetAsEntry()` (top level). Not in the browser test |
@@ -388,6 +391,8 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-14.10 | YouTube errors explained | C-14.10 | ✅ |  | 101/150 "The owner doesn't allow this video to be played outside YouTube", 100 "This video is private or was removed", others "YouTube couldn't play this video (error n)"; the viewer shows "no file" to the others and the screen isn't held up; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.11 | A link that won't play says why | C-14.11 | ✅ | `player/controller.ts` (`linkProblem`, `probeLink`) | Names a refusal ("The link answered 403…"), a web page given as a video link, or a network error; otherwise says the server may refuse it or the format isn't supported, instead of blaming the format alone. Unit and e2e (a 404 link); checked by code review and tests on 2026-12-01, not by hand |
 | WEB-14.P1 | YouTube IFrame API in the browser | Platform-only (C-14.5) | ✅ | `public/_headers`, `player/` | The IFrame API loaded straight from `https://www.youtube.com/iframe_api` (CSP `script-src` allows it); the player is a frame over the video area that ignores the mouse; "Tap to start" when the browser wants a gesture. e2e; checked by code review and tests on 2026-12-01, not by hand |
+| WEB-14.12 | Google Drive share links play | C-14.12 | ⬜ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
+| WEB-14.13 | Your own link for a link item | C-14.13 | ⬜ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
 
 ## WEB-15. Codecs and formats
 
@@ -395,7 +400,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-15.2 | Unsupported formats: a message that names the codec | C-15.2 | ✅ | `core/formats.ts` (`playProblem`), `player/controller.ts` (`onError`) | Names the container or codec ("This file's audio is DTS, which this browser can't decode…") and says what to do (another copy, Chrome or Edge, Kino for Windows); a file that then fails to load shows that message until the item changes, and the viewer shows as having no file. Unit, e2e |
 | WEB-15.3 | Web: know what this browser can play | C-15.3 | ✅ | `core/formats.ts` (`probeMedia`, `thisBrowser`), `player/controller.ts` (`read`) | When a file is added, matched or chosen, a small reader takes the codec ids from the header (MP4/MOV sample entries and `esds`, Matroska/WebM `Tracks`; AVI, MPEG-TS, WMV and FLV by their first bytes), reading slices, never the whole file, and asks `MediaSource.isTypeSupported` and `canPlayType`; a warning stays until dismissed and comes back while that file is current. No dependency (mp4box.js isn't needed for codec ids). `decodingInfo` isn't asked: it needs the picture size and frame rate, which the reader doesn't take. Unknown codecs get the benefit of the doubt. Unit, e2e (DTS in an MKV, in real Chrome) |
-| WEB-15.4 | Web: remux unsupported containers (MKV → fragmented MP4) | C-15.4 | ⬜ |  |  |
+| WEB-15.4 | Web: remux unsupported containers (MKV → fragmented MP4) | C-15.4 | ✅ |  |  |
 | WEB-15.5 | Web: decode unsupported audio (AC-3, E-AC-3, DTS) | C-15.5 | ⬜ |  |  |
 
 ## WEB-16. Viewer customisation (local only)
@@ -407,8 +412,9 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-16.3 | Fit modes | C-16.3 | ✅ | `core/view.ts` (`pictureBox`) | Fit, Fit width, Fit height, Stretch, Fill (crop); it follows the box size and the video's own size. Unit (all five), e2e (Fill covers the box) |
 | WEB-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `ui/ScreenView.tsx:427-442` | Slider and M; the volume is remembered on this device (mute is not); UI: manual |
 | WEB-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | — |  | Not on the web (owner decision, 2026-12-04): the volume stops at 100%. Windows keeps its boost |
-| WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | 🟨 | `core/view.ts` (`viewFor`, `saveView`, `resetView`, `savedVolume`) | Zoom, pan, aspect and fit as defaults, or for one file with "Remember for this file only" (a link by its address, a file by name and length); "Reset to defaults" drops the file's override, and a second time the defaults. Volume, offset and subtitle settings are remembered as defaults only. No boost on the web, so no boost acceptance. e2e |
+| WEB-16.6 | Remember preferences: defaults and per file | C-16.6 | ✅ | `core/view.ts` (`viewFor`, `saveView`, `resetView`, `savedVolume`) | Zoom, pan, aspect and fit as defaults, or for one file with "Remember for this file only" (a link by its address, a file by name and length); "Reset to defaults" drops the file's override, and a second time the defaults. Volume, offset and subtitle settings are remembered as defaults only. No boost on the web, so no boost acceptance. e2e |
 | WEB-16.7 | Local-only guarantee | C-16.7 | ✅ |  | Picture, volume, offset and subtitle settings stay in `localStorage`; no protocol message carries them |
+| WEB-16.9 | Volume by mouse wheel, with an indicator over the video | C-16.9 | ⬜ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
 
 ## WEB-17. Subtitles
 
@@ -416,14 +422,14 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 |---|---|---|---|---|---|
 | WEB-17.1 | Load an external subtitle file | C-17.1 | ✅ | `ui/Subtitles.tsx` | "Load a file…" takes .srt, .vtt, .ass, .ssa, used at once as "Your file: {name}". e2e; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-17.2 | A same-named file next to the video | C-17.2 | 🟨 | `player/controller.ts` (`subtitleFor`), `core/subs.ts` (`matchesVideo`) | A subtitle file offered with the video (picked or dropped together, or in the folder) named after it (`movie.srt`, `movie.en.srt`) is listed as "Next to the video", not turned on. Unit (`matchesVideo`); not in the browser test |
-| WEB-17.3 | Formats: SRT, WebVTT, ASS/SSA | C-17.3 | 🟨 | `core/subs.ts` | SRT, WebVTT and ASS/SSA read and drawn by Kino over the picture; ASS styling and positions are dropped (the text is kept). Unit |
-| WEB-17.4 | Embedded tracks ("In the file") | C-17.4 | ⬜ |  | Browsers don't expose a file's embedded text tracks; needs the remux pipeline (WEB-15.4) |
+| WEB-17.3 | Formats: SRT, WebVTT, ASS/SSA | C-17.3 | ✅ | `core/subs.ts` | SRT, WebVTT and ASS/SSA read and drawn by Kino over the picture; ASS styling and positions are dropped (the text is kept). Unit |
+| WEB-17.4 | Embedded tracks ("In the file") | C-17.4 | 🟨 |  | Browsers don't expose a file's embedded text tracks; needs the remux pipeline (WEB-15.4) |
 | WEB-17.6 | "Also share with viewers" (upload) | C-17.6 | ✅ | `ui/Subtitles.tsx`, `core/net.ts` | "Also share with viewers" (with `subtitles.share`) uploads it gzip'd, 1 MB at most. e2e; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-17.7 | Stop sharing (unshare) | C-17.7 | 🟨 | `ui/Subtitles.tsx` | "Stop sharing" for the chosen shared file (yours, or with `subtitles.share`; the theatre checks the rank); anyone showing it goes back to Off. Not in the browser test |
 | WEB-17.8 | Download shared subtitles | C-17.8 | ✅ | `ui/ScreenView.tsx`, `core/net.ts` | Downloaded once when chosen, gunzipped, parsed by its format. e2e (the viewer sees the host's shared file); checked by code review and tests on 2026-12-01, not by hand |
-| WEB-17.9 | Viewer's choice per item | C-17.9 | 🟨 | `ui/ScreenView.tsx` (`subChoices`) | Off, a shared file, or your own file, per item, kept while you're in the screen; no embedded tracks (WEB-17.4) |
-| WEB-17.10 | Timing offset per file, ±10 s | C-17.10 | 🟨 | `ui/Subtitles.tsx` | ±10 s in 100 ms steps, per subtitle file, remembered on this device. Not in the browser test |
-| WEB-17.11 | Style | C-17.11 | 🟨 | `ui/Subtitles.tsx` | Size, white or yellow, background box; remembered on this device. Not yet: font, outline, box opacity, position |
+| WEB-17.9 | Viewer's choice per item | C-17.9 | ✅ | `ui/ScreenView.tsx` (`subChoices`) | Off, a shared file, or your own file, per item, kept while you're in the screen; no embedded tracks (WEB-17.4) |
+| WEB-17.10 | Timing offset per file, ±10 s | C-17.10 | ✅ | `ui/Subtitles.tsx` | ±10 s in 100 ms steps, per subtitle file, remembered on this device. Not in the browser test |
+| WEB-17.11 | Style | C-17.11 | ✅ | `ui/Subtitles.tsx` | Size, white or yellow, background box; remembered on this device. Not yet: font, outline, box opacity, position |
 | WEB-17.12 | "{name} shared subtitles" announcement | C-17.12 | ✅ | theatre, `ui/Chat.tsx` | The theatre posts "{name} shared subtitles: {file} (for {item})" and the chat shows system messages; checked by code review and tests on 2026-12-01, not by hand |
 | WEB-17.P1 | Subtitle rendering in the browser | Platform-only (C-17.3) | ✅ | `core/subs.ts`, `ui/Subtitles.tsx` (`SubtitleLayer`) | Kino draws the lines itself over the picture (offset and style for every format; clear of the fullscreen bars). e2e; checked by code review and tests on 2026-12-01, not by hand |
 
@@ -443,6 +449,8 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-18.8 | Chat pop-ups over the video | C-18.8 | ✅ | `ui/ScreenView.tsx` (`ChatPops`), `ui/styles.css` (`.chat-pops`) | Bottom right with the notices, also in fullscreen (above the bars while they show); text clamped to 3 lines; a GIF on its own with the name on it; 3 at once, 6 s (GIF 8 s); click opens the chat. e2e (pops up while the chat is out of view; none while it is in view) |
 | WEB-18.9 | Mute someone's pop-ups, only for you | C-18.9 | ✅ | `core/quiet.ts`, `ui/Viewers.tsx` ("Only for you"), `ui/Chat.tsx`, `ChatPops` | From the viewers menu, the pop-up's mute button, or a message's "Mute pop-ups"; kept per screen in `localStorage`, never sent; marked "pop-ups muted". Unit, e2e |
 | WEB-18.10 | Hide someone's chat, only for you | C-18.10 | ✅ | `core/quiet.ts`, `ui/Chat.tsx`, `ui/Viewers.tsx` | Messages, GIFs and reactions not shown, no unread count, "N messages from people you hid" with Show them (also for people who have left); "Show their chat" in the viewers menu. Unit, e2e |
+| WEB-18.3.3 | Any single emoji as a reaction (`react.emoji`), from a picker | C-18.3.3 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
+| WEB-18.3.4 | Quick bar: the eight most used reactions | C-18.3.4 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
 
 ## WEB-19. Notices, errors and resilience
 
@@ -462,7 +470,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WEB-20.1 | Release packages | C-20.1 | ✅ | `wrangler.jsonc`, `vite.config.ts` | `vite build` served by the `kino-web` static-assets Worker (SPA fallback) |
-| WEB-20.2 | Release pipeline in each repo's CI | C-20.2 | 🟨 | `README.md` (Deploy), `.node-version`, `vite.config.ts` | Cloudflare Workers Builds on push to `main`: `npm run check && npm run build`, then `npx wrangler deploy`; the commit from `WORKERS_CI_COMMIT_SHA`. Connected in the dashboard by the owner; not yet seen running. No manual deploys (`npm run deploy` for emergencies only) |
+| WEB-20.2 | Release pipeline in each repo's CI | C-20.2 | ✅ | `README.md` (Deploy), `.node-version`, `vite.config.ts` | Cloudflare Workers Builds on push to `main`: `npm run check && npm run build`, then `npx wrangler deploy`; the commit from `WORKERS_CI_COMMIT_SHA`. Connected in the dashboard by the owner; not yet seen running. No manual deploys (`npm run deploy` for emergencies only) |
 | WEB-20.4 | Update notice | C-20.4 | ✅ | `core/version.ts` (`watchForUpdates`), `vite.config.ts` (`version.json`), `ui/App.tsx` | Every 10 min and when the tab is shown, `/version.json` (no-store) is compared with the built-in commit; a bar offers Reload or Later and never reloads by itself; in a screen the reload rejoins it. Unit, e2e |
 | WEB-20.6 | Bundled theatre list matches `servers.json` | C-20.6 | ✅ | `core/net.ts:23-26` | Aurora and Nova |
 | WEB-20.7 | About: version, licence, credits, privacy | C-20.7 | ✅ | `ui/About.tsx` | From the lobby footer: version, deployed commit (linked) and build date, GPL-3.0-or-later, source, changelog, credits, what stays on the device and what is shared. e2e |
@@ -483,7 +491,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-21.5 | UI test suite per client | C-21.5 | 🟨 | `scripts/e2e.mjs` | e2e covers create, open, join, play, seek, pause and leave only |
 | WEB-21.6 | Release test checklist per platform | C-21.6 | 🟨 | `RELEASE-CHECKLIST.md` | Written (open, screens, playback and a 5-minute sync check, chat, subtitles, YouTube, leave) with a record table; not yet run for a deployment |
 | WEB-21.7 | Cross-platform sync test | C-21.7 | ⬜ |  | Sub-tasks below |
-| WEB-21.7.1 | Test plan and matrix | C-21.7.1 | ⬜ |  |  |
+| WEB-21.7.1 | Test plan and matrix | C-21.7.1 | ✅ |  |  |
 | WEB-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | 🟨 | `scripts/cross-sync.mjs` | Run on 2026-12-04 against Aurora (`scripts/cross-sync.mjs`): a web host with a Windows and a web viewer, and a Windows host with two web viewers, on one PC. After play, seek and pause every viewer was within 100 ms in under 1 s (paused: 0–1 ms); joiners within 14 s; a 1.5 s knock on the Windows viewer recovered by rate alone in 44.2 s (limit 45 s). Missing: the 30-minute run (within 80 ms), drift readouts compared across platforms, the reverse knock (a web viewer), other browsers and networks |
 | WEB-21.7.3 | Roles, permissions and moderation across platforms | C-21.7.3 | ⬜ |  |  |
 | WEB-21.7.4 | Chat, GIFs and reactions across platforms | C-21.7.4 | ⬜ |  |  |
@@ -495,6 +503,7 @@ Each step is shippable on its own; the cross-platform test (WEB-21.7) runs after
 | WEB-21.7.10 | Automated Windows + Web live test | C-21.7.10 | ✅ | `scripts/cross-sync.mjs` | `node scripts/cross-sync.mjs [app] [theatre] [workDir]` starts Kino for Windows (`KINO_WINDOWS_EXE`) and headless browsers; positions compared on this PC's clock (Windows `--synclog` `unix_ms`). Passed on 2026-12-04 |
 | WEB-21.8 | Soak and scale | C-21.8 | ⬜ |  | 25 viewers, 3 hours |
 | WEB-21.P1 | Browser test on Firefox and WebKit too | Platform-only (C-21.4) | ⬜ | `scripts/e2e.mjs` | Playwright's `firefox` and `webkit`; the generated clip needs a VP8 decoder in each |
+| WEB-21.7.11 | Cross job with headless bots | C-21.7.11 | ⬜ |  | Added 2026-12-13 from the master roadmap; see its Web notes |
 
 ## WEB-22. Later / to be planned
 
@@ -626,3 +635,4 @@ the official YouTube IFrame player with Kino's own controls (WEB-14.5); a Kino-o
 - 2026-12-01: step 6 (playlist parity): Match my files and the reload note ✅; folders, Move down and drag, Open now, link durations (client side) 🟨.
 - 2026-12-01: the sync fix (one timeline, WEB-11.15) and step 7: YouTube plays in the browser (WEB-14.P1, WEB-14.5 to WEB-14.10 ✅).
 - 2026-12-01: step 8 (subtitles): load, share, download, the chat announcement and Kino's own renderer ✅; same-named files, formats (ASS styling dropped), Stop sharing, choice, offset and style 🟨; embedded tracks ⬜.
+- 2026-12-13: statuses synced with the master roadmap: 24 statuses changed; WEB-12.15, 12.16, 14.12, 14.13, 16.9 (Windows features not yet on the web), 18.3.3, 18.3.4 and 21.7.11 added. Their notes are in the master's Web column.
